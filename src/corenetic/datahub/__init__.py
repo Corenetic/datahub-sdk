@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._oss import DatasetFileCollection
+from ._oss import (
+    DatasetDirectorySearch,
+    DatasetFileCollection,
+    DatasetFileSearch,
+)
 from .client import DataHubClient, __version__
 from .exceptions import (
     APIError,
@@ -13,8 +17,21 @@ from .exceptions import (
     DataHubError,
     OSSUnavailableError,
 )
-from .models import ApiResponse, STSCredentials
-from .operations import DatasetCollection, DatasetMetaCollection, DatasetResource
+from .models import (
+    ApiResponse,
+    Dataset,
+    DatasetDirectory,
+    DatasetFile,
+    FileMeta,
+    STSCredentials,
+)
+from .operations import (
+    DatasetCollection,
+    DatasetMetaCollection,
+    DatasetResource,
+    DatasetSearch,
+    FileMetaSearch,
+)
 
 __all__ = [
     "APIError",
@@ -23,10 +40,18 @@ __all__ = [
     "ConfigurationError",
     "DataHubClient",
     "DataHubError",
+    "Dataset",
     "DatasetCollection",
+    "DatasetDirectory",
+    "DatasetDirectorySearch",
+    "DatasetFile",
     "DatasetFileCollection",
+    "DatasetFileSearch",
     "DatasetMetaCollection",
     "DatasetResource",
+    "DatasetSearch",
+    "FileMeta",
+    "FileMetaSearch",
     "OSSUnavailableError",
     "STSCredentials",
     "__version__",

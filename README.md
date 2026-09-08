@@ -8,9 +8,24 @@ Corenetic DataHub（凝珠阁）具身智能数据平台的官方 Python 客户�
 
 ## 安装
 
+> 前提提交：自己应用的虚拟环境
+> ```
+> python3 -m venv .venv
+> source .venv/bin/activate
+> ```
+
+
 ```bash
-pip install corenetic-datahub
+pip install corenetic-datahub --index-url https://pypi.yuanluo.cloud/simple/ --extra-index-url https://pypi.org/simple --trusted-host pypi.yuanluo.cloud
+
+pip list |grep corenetic-datahub
+
+pip show corenetic-datahub
 ```
+
+> 使用内网加速下载公共依赖
+> `pip install aiohttp --index-url https://pypi.corenetic.ai/simple/ --trusted-host pypi.corenetic.ai`
+
 
 ## 快速开始
 
@@ -19,12 +34,12 @@ import corenetic.datahub as dh
 
 client = dh.login()  # 默认读取 CORENETIC_DATAHUB_TOKEN
 
-for dataset in client.datasets.iter(keyword="robot"):
-    print(dataset["name"])
+for dataset in client.datasets.search(owner_account="jian.li"):
+    print(dataset.name, dataset.data_type)
 
-demo = client.dataset("demo")
-detail = demo.get().first()
-files = demo.metas.list(folder="/", order_field="name")
+demo = client.dataset("demo") #获取dataset详情
+detail = demo.refresh() #二次获取dataset详情
+files = demo.metas.list(folder="/", order_field="id") #遍历数据集根目录中的文件
 ```
 
 也可以显式配置：
@@ -34,8 +49,7 @@ from corenetic.datahub import DataHubClient
 
 client = DataHubClient(
     server="https://datahub.corenetic.ai",
-    token="your-token",
-    organization_id=1,
+    token="your-token"
 )
 client.login()
 ```
@@ -45,13 +59,14 @@ client.login()
 
 ## 面向对象结构
 
-- `DatasetCollection`：`client.datasets`，数据集集合及自动分页遍历。
-- `DatasetResource`：`client.dataset(name)`，一个已选中的数据集。
+- `DatasetCollection`：`client.datasets`，用于构造数据集查询。
+- `Dataset`：数据集字段模型，同时也是 Meta 和 OSS 操作的资源入口。
 - `DatasetMetaCollection`：`dataset.metas`，DataHub 中的索引 Meta 集合。
 - `DatasetFileCollection`：`dataset.files`，OSS 中的原始文件集合。
 
-集合使用 `Collection` 命名，因为它们既有增删改查能力，也实现了迭代协议；
-`DatasetResource` 保留 `Resource` 命名，因为它确实代表单个数据集。
+`client.datasets.search(...)`、`dataset.metas.search(...)` 和
+`dataset.files.search(...)` 返回可复用的搜索对象；搜索对象实现 Python 的同步及异步
+迭代协议。早期名称 `DatasetResource` 保留为 `Dataset` 的兼容别名。
 
 ## 数据集操作
 
@@ -65,10 +80,10 @@ client.datasets.create(
     }
 )
 
-dataset = client.dataset("demo")
-dataset.update_tags(["robot", "training"])
-dataset.update_quality_tags(["reviewed"])
-dataset.update_property({"scene": "warehouse"})
+dataset = client.dataset("check_data_process")
+updated = dataset.update_quality_tags(["high", "L2"])
+current = updated.first() or dataset.refresh()
+print(current.name, current.quality_tags)  # check_data_process ('high', 'L2')
 ```
 
 ## 元数据与文件上传
@@ -79,18 +94,22 @@ dataset.update_property({"scene": "warehouse"})
 dataset = client.dataset("demo")
 
 dataset.metas.create_folder("images")
+
 dataset.metas.upload(
-    "/data/frame.jpg",
-    object_key="images/frame.jpg",
+    local_file,
+    file_name=f"{local_file.name}",
     folder="images",
-    property={"camera": "front"},
+    property={"source": "sdk-example"},
 )
 
-dataset.metas.append_property("frame.jpg", {"reviewed": True})
-dataset.files.exists("dataset-prefix/frame.jpg")
-dataset.files.list(prefix="images/")
+dataset.metas.append_property("images/frame.jpg", {"reviewed": True})
+dataset.files.exists("images/frame.jpg")
+dataset.files.list(folder="images/")
 dataset.files.rename("images/old.jpg", "images/new.jpg")
-dataset.files.delete("images/new.jpg", meta_name="new.jpg")
+dataset.files.delete("images/new.jpg", meta_name="images/new.jpg")
+dataset.metas.write("hello datahub", meta_name="notes/hello.txt")
+dataset.metas.write("hello datahub", folder="notes", file_name="hello.txt")
+print(dataset.files.read_text("notes/hello.txt"))
 ```
 
 大文件上传使用 OSS V2 Uploader 的分片和断点续传能力。STS 凭证临近过期时自动刷新；
@@ -98,41 +117,58 @@ dataset.files.delete("images/new.jpg", meta_name="new.jpg")
 
 ## 流式与异步遍历
 
-`iter()`/`iter_pages()` 返回生成器并自动翻页，适合大型数据集；直接迭代集合采用相同机制。
-`list()` 只获取一个 API 分页，OSS `files.list()` 则会物化完整结果。
+搜索对象在进入 `for`/`async for` 时才发送请求，并自动翻页，适合大型数据集。
+`list()` 仍可用于只取一页或需要立即物化 OSS 结果的场景。
 
 ```python
-# 自动分页遍历全部数据集
-for dataset in client.datasets:
-    print(dataset["name"])
+# 构造条件时不发请求，进入 for 后才按页加载
+datasets = client.datasets.search(keyword="check", page_size=100)
+for dataset in datasets:
+    print(dataset.name, dataset.display_name)
+
+dataset = client.dataset("demo")
 
 # 自动分页遍历索引 Meta
-for metadata in client.dataset("demo").metas.iter(page_size=100):
-    print(metadata["name"])
+for metadata in dataset.metas.search(folder="images", page_size=100):
+    print(metadata.name, metadata.file_type)
 
-# 流式遍历 OSS 原始文件
-for file_object in client.dataset("demo").files.iter(prefix="images/"):
-    print(file_object["key"])
+# OSS 返回 DatasetFile，path 是数据集内相对路径，不包含根目录 "demo/"
+for file_object in dataset.files.search(folder="images/"):
+    print(file_object.path, file_object.size)
+
+for directory in dataset.files.directories():
+    print(directory.path)
 ```
 
 异步生成器不会阻塞 asyncio 事件循环：
 
 ```python
-async for dataset in client.datasets.aiter(page_size=100):
-    print(dataset["name"])
+async for dataset in client.datasets.search(page_size=100):
+    print(dataset.name)
 
-async for file_object in client.dataset("demo").files.aiter():
-    print(file_object["key"])
+async for file_object in client.dataset("demo").files.search():
+    print(file_object.path)
 ```
 
-当前阿里云 OSS Python V2 SDK 仅提供同步客户端，SDK 使用 `asyncio.to_thread` 桥接其
-paginator。HTTP API 同样保持统一依赖，不额外引入 aiohttp；这样可以避免维护两套连接池和
-错误处理逻辑。完整示例见 `examples/`：
+OSS 异步遍历使用 `alibabacloud_oss_v2.aio.AsyncClient` 及其 aiohttp 连接池和异步
+paginator；生成器正常耗尽或取消时会关闭异步客户端。若需要提前 `break`，可使用
+`contextlib.aclosing()` 包装生成器以立即释放连接。DataHub HTTP API仍统一使用 httpx。
+完整示例见 `examples/`，说明见 `examples/README.md`。
 
-- `basic.py`
-- `iterate.py`
-- `async_iterate.py`
-- `upload_and_manage.py`
+## 运行示例
+
+`examples/` 下的脚本会自动读取仓库根目录的 `.env`（不覆盖已有的环境变量）：
+
+```bash
+../.venv/bin/python examples/basic.py
+```
+
+如果想在自己的 shell 里手动注入配置，注意 `source .env` 只会创建 shell 变量，不会导出给
+Python 子进程，必须配合 `set -a`：
+
+```bash
+set -a; source .env; set +a
+```
 
 ## 环境变量
 
@@ -148,13 +184,60 @@ CORENETIC_DATAHUB_LOG_FORMAT=json
 SDK 日志写入 `/tmp/log/corenetic-datahub.log`，按天滚动并保留最近 3 天。Token 在日志中
 只保留最后 5 位。
 
-## 开发与打包
+--------------
+
+# Examples
+
+[README Examples](examples/README.md)
+
+--------------
+
+# meta.property支持的数据类型、搜索过滤表达式
+
+
+## 支持的数据类型
+
+- 类型：`字符串`， 支持的操作:  相等`=`、不相等`!=`， 其中值`null`(空)是特殊字符；
+- 类型：`数字`， 支持的操作: 相等`=`, 不等`!=`, ' 大于`>`， 小于`<`， 大于等于`>=`， 小于等于`<=`；
+- 通用：存在`exists(name)`
+
+**示例说明**
+
+
+meta.property字段数据示例:
+```json
+{
+  "ip": "192.168.11.2",
+  "data_type": "MCAP",
+  "device_id": "L5d1ZN2KsA5v",
+  "dataset_id": "366",
+  "episode_id": "1914",
+  "assignment_id": "asg_local_1788415955076115240",
+  "datahub_job_id": "52aed3ac70c1f7cbbab4-1788420752068458016"
+}
+```
+
+查询条件输入示例：
+- 纯文本相等比较：`device_id = "L5d1ZN2KsA5v"`
+- 纯文本不相等比较：`device_id != "L5d1ZN2KsA5v" && device_id != null`
+- 纯数字比较： `episode_id >= 1915`
+- 多条件组合：`ip="192.168.11.2" && device_id="L5d1ZN2KsA5v" && episode_id >= 1915`
+- 多条件组合：`ip="192.168.11.2" || (device_id="L5d1ZN2KsA5v" && episode_id < 1910)`
+
+
+
+----------------------------
+
+
+# Droplethub-SDK 开发与打包
 
 ```bash
-python3.10 -m venv ../.venv
-../.venv/bin/pip install -e '.[dev]'
-../.venv/bin/pytest
-../.venv/bin/python -m build
+python3 -m venv ../.venv
+source ../.venv/bin/activate
+pip install -e '.[dev]'
+pytest
+python -m build
+#PYTHONPATH=src ../.venv/bin/ruff check . && PYTHONPATH=src ../.venv/bin/ruff format --check . && PYTHONPATH=src ../.venv/bin/pytest
 ```
 
 构建产物位于 `dist/`，通过内部 PyPI 平台发布：

@@ -10,13 +10,12 @@ from typing import Any
 import httpx
 
 from ._logging import configure_logging, mask_token
-from ._transport import Transport
+from ._transport import AuthMode, Transport
 from .exceptions import AuthenticationError, DataHubError
-from .models import ApiResponse
+from .models import ApiResponse, Dataset
 from .operations import (
     ClientInfo,
     DatasetCollection,
-    DatasetResource,
     TagCollection,
     UserResource,
 )
@@ -113,14 +112,14 @@ class DataHubClient:
     def current_user(self) -> Mapping[str, Any] | None:
         return self._user
 
-    def dataset(self, name: str) -> DatasetResource:
+    def dataset(self, name: str) -> Dataset:
         """Select one dataset and expose its scoped operations."""
         if not name:
             raise ValueError("数据集名称不能为空")
-        return DatasetResource(self, name)
+        return Dataset(name=name, _client=self)
 
     def _fetch_user(self) -> ApiResponse[dict[str, Any]]:
-        value = self._transport.request("GET", "/api/v1/user/info", auth=True)
+        value = self._transport.request("GET", "/api/v1/user/info", auth="required")
         return ApiResponse.from_dict(value)
 
     def _ensure_authenticated(self) -> None:
@@ -132,12 +131,12 @@ class DataHubClient:
         method: str,
         path: str,
         *,
-        auth: bool = False,
+        auth: AuthMode = "none",
         params: Mapping[str, Any] | None = None,
         json: Any = None,
         headers: Mapping[str, str] | None = None,
     ) -> Any:
-        if auth:
+        if auth == "required":
             self._ensure_authenticated()
         return self._transport.request(
             method, path, auth=auth, params=params, json=json, headers=headers
