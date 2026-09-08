@@ -86,14 +86,14 @@ login是独立包装出来的一个函数，逻辑包含：
 
 | 需要token登录
 
-- GET /api/v1/dataset:{datasetName}/meta: 获取文件列表（支持搜索过滤），orderFiled取值范围[id|name|filename|size], orderDirection取值范围[asc|desc] ;
-- GET /api/v1/dataset:{datasetName}/meta:{metaName}: 获取文件文件元信息详情.
+- GET /api/v1/dataset:{datasetName}/metas: 获取文件列表（支持搜索过滤），orderFiled取值范围[id|name|filename|size], orderDirection取值范围[asc|desc] ;
+- GET /api/v1/dataset:{datasetName}/meta?metaName=: 获取文件文件元信息详情.
 - POST /api/v1/dataset:{datasetName}/meta/folder: 创建目录
 - POST /api/v1/dataset:{datasetName}/meta: 创建文件元数据信息
 - 文件信息中的kv信息(实际字段对应`Map<String, Object> property`字段)的修改：
-  - 全量修改：POST /api/v1/dataset:{datasetName}/meta:{metaName}/kv
-  - 单个移除：POST /api/v1/dataset:{datasetName}/meta:{metaName}/kv/remove
-  - 单个追加：POST /api/v1/dataset:{datasetName}/meta:{metaName}/kv/append
+ - 全量修改：POST /api/v1/dataset:{datasetName}/meta/kv?metaName=
+ - 单个移除：POST /api/v1/dataset:{datasetName}/meta/kv/remove?metaName=
+ - 单个追加：POST /api/v1/dataset:{datasetName}/meta/kv/append?metaName=
 - 文件上传：先通过`GET /api/v1/datasets:{datasetName}/metas/sts`获取aliyun-oss上传的STS信息，然后调用aliyun-oss-sdk进行上传文件(支持单个小文件、单个大文件/分片上传、多个文件)。
 
 
@@ -120,7 +120,7 @@ login是独立包装出来的一个函数，逻辑包含：
   - [列举根目录下的所有子目录]
   - [列举指定目录下所有文件]
 - [判断文件是否存在](https://help.aliyun.com/zh/oss/developer-reference/determine-whether-the-file-exists-using-oss-sdk-for-python-v2), 本地一定要支持缓存，这样不存在的文件就不会重复请求阿里云，缓存失效时间60秒（系统环境变量可配置）。
-- [管理文件元数据](https://help.aliyun.com/zh/oss/developer-reference/manage-object-metadata-using-oss-sdk-for-python-v2) 这个应该和`/api/v1/dataset:{datasetName}/meta:{metaName}/kv` 统一为一个函数操作，这样索引数据库和oss原生数据文件中都有这个kv了。
+- [管理文件元数据](https://help.aliyun.com/zh/oss/developer-reference/manage-object-metadata-using-oss-sdk-for-python-v2) 这个应该和`/api/v1/dataset:{datasetName}/meta/kv` 统一为一个函数操作，这样索引数据库和oss原生数据文件中都有这个kv了。
 - [重命名文件](https://help.aliyun.com/zh/oss/developer-reference/rename-file-using-oss-sdk-for-python-v2) 使用拷贝管理器（Copier）重命名文件.
 - [删除文件](https://help.aliyun.com/zh/oss/developer-reference/delete-file-using-oss-sdk-for-python-v2)
   

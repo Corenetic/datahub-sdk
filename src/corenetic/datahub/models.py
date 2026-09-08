@@ -1,17 +1,30 @@
-"""Public response models used by the SDK."""
+"""Public, strongly typed domain models used by the SDK."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+import builtins
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Generic, TypeVar
+from functools import cached_property
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
+
+if TYPE_CHECKING:
+    from ._oss import DatasetFileCollection
+    from .client import DataHubClient
+    from .operations import DatasetMetaCollection
 
 T = TypeVar("T")
 
 
+def _tuple(value: Any) -> tuple[Any, ...]:
+    return tuple(value or ())
+
+
 @dataclass(frozen=True)
 class ApiResponse(Generic[T]):
-    """DataHub's common response envelope."""
+    """DataHub's response envelope with typed ``items``."""
 
     items: list[T] = field(default_factory=list)
     success: bool = True
@@ -23,7 +36,7 @@ class ApiResponse(Generic[T]):
     has_more: bool | None = None
     cursor: str | None = None
     aggregations: Mapping[str, Any] | None = None
-    raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     @classmethod
     def from_dict(
@@ -34,10 +47,7 @@ class ApiResponse(Generic[T]):
         values = value.get("items") or []
         if not isinstance(values, list):
             values = [values]
-        if item_factory:
-            items = [item_factory(item) for item in values]
-        else:
-            items = list(values)
+        items = [item_factory(item) for item in values] if item_factory else list(values)
         return cls(
             items=items,
             success=value.get("success", True),
@@ -53,14 +63,225 @@ class ApiResponse(Generic[T]):
         )
 
     def first(self) -> T | None:
-        """Return the first response item, if present."""
         return self.items[0] if self.items else None
+
+    def first_or_raise(self) -> T:
+        item = self.first()
+        if item is None:
+            raise LookupError("DataHub 响应中没有数据")
+        return item
 
     def __iter__(self) -> Iterator[T]:
         return iter(self.items)
 
     def __len__(self) -> int:
         return len(self.items)
+
+
+@dataclass
+class Dataset:
+    """A DataHub dataset and the entry point for its Meta/OSS operations."""
+
+    name: str
+    id: int | None = None
+    display_name: str | None = None
+    description: str | None = None
+    domain_id: int | None = None
+    organization_id: int | None = None
+    owner_account: str | None = None
+    members: tuple[str, ...] = ()
+    visibility: str | None = None
+    thumbnail: str | None = None
+    tags: tuple[str, ...] = ()
+    quality_tags: tuple[str, ...] = ()
+    property: Mapping[str, Any] = field(default_factory=dict)
+    lines: int | None = None
+    usage: tuple[str, ...] = ()
+    data_type: str | None = None
+    version: int | None = None
+    permission_groups: tuple[str, ...] = ()
+    current_permission: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    owner: Mapping[str, Any] | None = None
+    member_details: tuple[Mapping[str, Any], ...] = ()
+    permission_group_details: tuple[Mapping[str, Any], ...] = ()
+    raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    _client: DataHubClient | None = field(default=None, repr=False, compare=False)
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any], client: DataHubClient | None = None) -> Dataset:
+        return cls(
+            name=str(value.get("name") or ""),
+            id=value.get("id"),
+            display_name=value.get("displayName"),
+            description=value.get("description"),
+            domain_id=value.get("domainId"),
+            organization_id=value.get("organizationId"),
+            owner_account=value.get("ownerAccount"),
+            members=_tuple(value.get("members")),
+            visibility=value.get("visibility"),
+            thumbnail=value.get("thumbnail"),
+            tags=_tuple(value.get("tags")),
+            quality_tags=_tuple(value.get("qualityTags")),
+            property=value.get("property") or {},
+            lines=value.get("lines"),
+            usage=_tuple(value.get("usage")),
+            data_type=value.get("dataType"),
+            version=value.get("version"),
+            permission_groups=_tuple(value.get("permissionGroups")),
+            current_permission=value.get("currentPermission"),
+            created_at=value.get("createAt"),
+            updated_at=value.get("updateAt"),
+            owner=value.get("owner"),
+            member_details=_tuple(value.get("memberDetails")),
+            permission_group_details=_tuple(value.get("permissionGroupDetails")),
+            raw=value,
+            _client=client,
+        )
+
+    @cached_property
+    def metas(self) -> DatasetMetaCollection:
+        self._require_client()
+        from .operations import DatasetMetaCollection
+
+        return DatasetMetaCollection(self)
+
+    @cached_property
+    def files(self) -> DatasetFileCollection:
+        self._require_client()
+        from ._oss import DatasetFileCollection
+
+        return DatasetFileCollection(self)
+
+    def refresh(self) -> Dataset:
+        return self._require_client().datasets.get(self.name).first_or_raise()
+
+    def update(self, values: Mapping[str, Any]) -> ApiResponse[Dataset]:
+        return self._require_client().datasets.update(self.name, values)
+
+    def update_tags(self, tags: Sequence[str]) -> ApiResponse[Dataset]:
+        return self._update_field("tags", list(tags))
+
+    def update_quality_tags(self, tags: Sequence[str]) -> ApiResponse[Dataset]:
+        return self._update_field("qualityTags", list(tags))
+
+    def update_property(self, value: Mapping[str, Any]) -> ApiResponse[Dataset]:
+        return self._update_field("property", dict(value))
+
+    def _update_field(self, field_name: str, value: Any) -> ApiResponse[Dataset]:
+        current = self.refresh()
+        allowed = {
+            "organizationId",
+            "displayName",
+            "description",
+            "thumbnail",
+            "tags",
+            "qualityTags",
+            "property",
+            "usage",
+            "visibility",
+            "members",
+            "permissionGroups",
+        }
+        body = {key: current.raw[key] for key in allowed if key in current.raw}
+        body[field_name] = value
+        return self.update(body)
+
+    def _require_client(self) -> DataHubClient:
+        if self._client is None:
+            raise RuntimeError("该 Dataset 未绑定 DataHubClient，无法执行远程操作")
+        return self._client
+
+
+@dataclass(frozen=True)
+class FileMeta:
+    """Indexed metadata for a dataset file or folder."""
+
+    name: str
+    id: int | None = None
+    filename: str | None = None
+    description: str | None = None
+    file_type: str | None = None
+    format: str | None = None
+    size: int = 0
+    data_url: str | None = None
+    cloud_data_url: str | None = None
+    folder: str | None = None
+    thumbnail: str | None = None
+    snapshot: str | None = None
+    dataset_id: int | None = None
+    domain_id: int | None = None
+    property: Mapping[str, Any] = field(default_factory=dict)
+    system_property: Mapping[str, Any] = field(default_factory=dict)
+    md5: str | None = None
+    version: int | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> FileMeta:
+        if value is None:
+            return None
+        if isinstance(value, FileMeta):
+            return value
+        return cls(
+            name=str(value.get("name") or ""),
+            id=value.get("id"),
+            filename=value.get("filename"),
+            description=value.get("description"),
+            file_type=value.get("fileType"),
+            format=value.get("format") or value.get("dataFormat"),
+            size=int(value.get("size") or value.get("fileSize") or 0),
+            data_url=value.get("dataUrl"),
+            cloud_data_url=value.get("cloudDataUrl"),
+            folder=value.get("folder"),
+            thumbnail=value.get("thumbnail"),
+            snapshot=value.get("snapshot"),
+            dataset_id=value.get("datasetId"),
+            domain_id=value.get("domainId"),
+            property=value.get("property") or {},
+            system_property=value.get("sysProperty") or {},
+            md5=value.get("md5"),
+            version=value.get("version"),
+            created_at=value.get("createAt"),
+            updated_at=value.get("updateAt"),
+            raw=value,
+        )
+
+    @builtins.property
+    def is_directory(self) -> bool:
+        return self.file_type == "FOLDER" or self.name.endswith("/")
+
+
+@dataclass(frozen=True)
+class DatasetFile:
+    """An OSS object scoped to a dataset; ``path`` never includes the dataset root."""
+
+    path: str
+    size: int = 0
+    etag: str | None = None
+    last_modified: Any = None
+    is_directory: bool = False
+    bucket: str | None = None
+    request_id: str | None = None
+    _object_key: str | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def name(self) -> str:
+        return PurePosixPath(self.path.rstrip("/")).name
+
+
+@dataclass(frozen=True)
+class DatasetDirectory:
+    """An OSS directory scoped to a dataset."""
+
+    path: str
+
+    @property
+    def name(self) -> str:
+        return PurePosixPath(self.path.rstrip("/")).name
 
 
 @dataclass(frozen=True)
@@ -88,9 +309,5 @@ class STSCredentials:
         )
 
     def expires_within(self, seconds: int) -> bool:
-        """Whether this credential expires within ``seconds``."""
-        import time
-
-        # The server currently documents epoch milliseconds, but tolerate epoch seconds.
         expiration = self.expiration / 1000 if self.expiration > 10_000_000_000 else self.expiration
         return expiration <= time.time() + seconds

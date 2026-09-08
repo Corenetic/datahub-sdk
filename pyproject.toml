@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "corenetic-datahub"
-version = "0.1.0"
+version = "1.0.0"
 description = "Corenetic DataHub（凝珠阁）官方 Python SDK"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,7 +12,8 @@ license = { text = "Proprietary" }
 authors = [{ name = "Corenetic" }]
 dependencies = [
   "httpx>=0.24,<1",
-  "alibabacloud-oss-v2>=1.1,<2",
+  "alibabacloud-oss-v2>=1.2,<2",
+  "aiohttp>=3.9,<4",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -38,6 +39,7 @@ packages = ["src/corenetic"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"
 
 [tool.ruff]
