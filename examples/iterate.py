@@ -24,11 +24,11 @@ def main(args: argparse.Namespace) -> None:
         print("-------------------------------- metas --------------------------------")
         metas = selected.metas.search(
             page_size=100,
-            folder="/",
-            order_field="id",
+            folder="images",
+            order_field="name",
         )
         for metadata in metas:
-            print("meta:", metadata.name, metadata.file_type, metadata.property)
+            print("meta:", metadata["name"])
 
         print("-------------------------------- files --------------------------------")
         files = selected.files.search()

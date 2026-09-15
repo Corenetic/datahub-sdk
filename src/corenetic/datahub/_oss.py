@@ -7,7 +7,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -456,14 +456,103 @@ class DatasetFileCollection:
             destination_key,
         )
 
+    _DELETE_BATCH_SIZE = 1000
+
     def delete(self, key: str, *, meta_name: str | None = None) -> None:
+        directory = self._directory_target(key, meta_name)
+        if directory is not None:
+            self._delete_directory(directory, meta_name=meta_name)
+            return
         client, credentials = self._client_and_sts()
-        key = self._object_key(key)
-        client.delete_object(oss.DeleteObjectRequest(bucket=credentials.bucket, key=key))
+        object_key = self._object_key(key)
+        client.delete_object(oss.DeleteObjectRequest(bucket=credentials.bucket, key=object_key))
         if meta_name:
             self._dataset.metas.delete(meta_name)
-        self._not_found[key] = time.monotonic() + self._cache_ttl
-        self._dataset._client.logger.info("删除文件 dataset=%s key=%s", self._dataset.name, key)
+        self._not_found[object_key] = time.monotonic() + self._cache_ttl
+        self._dataset._client.logger.info(
+            "删除文件 dataset=%s key=%s", self._dataset.name, object_key
+        )
+
+    @staticmethod
+    def _directory_target(key: str, meta_name: str | None) -> str | None:
+        if key.endswith("/"):
+            return key
+        if meta_name and meta_name.endswith("/"):
+            return meta_name
+        return None
+
+    def _delete_directory(self, folder: str, *, meta_name: str | None = None) -> None:
+        client, credentials = self._client_and_sts()
+        relative = folder.strip("/")
+        oss_prefix = self._folder_prefix(relative)
+        keys = self._list_object_keys(client, credentials.bucket, oss_prefix)
+        if oss_prefix not in keys:
+            keys.append(oss_prefix)
+        ordered = self._order_keys_for_directory_delete(keys)
+        self._delete_oss_keys(client, credentials.bucket, ordered)
+        now = time.monotonic() + self._cache_ttl
+        for object_key in ordered:
+            self._not_found[object_key] = now
+        if meta_name:
+            folder_meta = meta_name if meta_name.endswith("/") else f"{meta_name.strip('/')}/"
+            self._delete_metas_recursively(folder_meta)
+        self._dataset._client.logger.info(
+            "递归删除目录 dataset=%s prefix=%s objects=%s",
+            self._dataset.name,
+            oss_prefix,
+            len(ordered),
+        )
+
+    def _list_object_keys(self, client: oss.Client, bucket: str, prefix: str) -> list[str]:
+        keys: list[str] = []
+        request = oss.ListObjectsV2Request(bucket=bucket, prefix=prefix, delimiter=None)
+        for page in client.list_objects_v2_paginator().iter_page(request):
+            for item in page.contents or []:
+                if getattr(item, "key", None):
+                    keys.append(item.key)
+        return keys
+
+    @staticmethod
+    def _order_keys_for_directory_delete(keys: Sequence[str]) -> list[str]:
+        unique: list[str] = []
+        seen: set[str] = set()
+        for key in keys:
+            if key not in seen:
+                unique.append(key)
+                seen.add(key)
+        files = [key for key in unique if not key.endswith("/")]
+        directories = [key for key in unique if key.endswith("/")]
+        directories.sort(key=lambda key: key.count("/"), reverse=True)
+        return files + directories
+
+    def _delete_oss_keys(self, client: oss.Client, bucket: str, keys: Sequence[str]) -> None:
+        for offset in range(0, len(keys), self._DELETE_BATCH_SIZE):
+            chunk = list(keys[offset : offset + self._DELETE_BATCH_SIZE])
+            if len(chunk) == 1:
+                client.delete_object(oss.DeleteObjectRequest(bucket=bucket, key=chunk[0]))
+                continue
+            client.delete_multiple_objects(
+                oss.DeleteMultipleObjectsRequest(
+                    bucket=bucket,
+                    encoding_type="url",
+                    objects=[oss.DeleteObject(key=key) for key in chunk],
+                )
+            )
+
+    def _delete_metas_recursively(self, meta_name: str) -> None:
+        folder = f"/{meta_name.strip('/')}/" if meta_name.strip("/") else "/"
+        children = [
+            item
+            for item in self._dataset.metas.search(folder=folder, page_size=100)
+            if item is not None and item.name and item.name.rstrip("/") != meta_name.strip("/")
+        ]
+        for child in children:
+            if child.is_directory:
+                child_name = child.name if child.name.endswith("/") else f"{child.name}/"
+                self._delete_metas_recursively(child_name)
+            else:
+                self._dataset.metas.delete(child.name)
+        self._dataset.metas.delete(meta_name)
 
 
 # Compatibility alias for the initial 0.1 API.
