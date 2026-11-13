@@ -213,6 +213,7 @@ class FileMeta:
     dataset_id: int | None = None
     domain_id: int | None = None
     property: Mapping[str, Any] = field(default_factory=dict)
+    file_property: Mapping[str, Any] = field(default_factory=dict)
     system_property: Mapping[str, Any] = field(default_factory=dict)
     md5: str | None = None
     version: int | None = None
@@ -242,6 +243,7 @@ class FileMeta:
             dataset_id=value.get("datasetId"),
             domain_id=value.get("domainId"),
             property=value.get("property") or {},
+            file_property=value.get("fileProperty") or {},
             system_property=value.get("sysProperty") or {},
             md5=value.get("md5"),
             version=value.get("version"),

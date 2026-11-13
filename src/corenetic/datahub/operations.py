@@ -497,6 +497,9 @@ class DatasetMetaCollection:
         self._client.logger.info("删除文件元数据 dataset=%s meta=%s", self._dataset.name, meta_name)
         return result
 
+    """
+    更新、追加、移除 FileMeta.property 字段。（数据库kv标签索引）
+    """
     def _property(
         self, meta_name: str, action: str, value: Mapping[str, Any]
     ) -> ApiResponse[dict[str, Any]]:
@@ -511,7 +514,31 @@ class DatasetMetaCollection:
             )
         )
         self._client.logger.info(
-            "更新文件KV dataset=%s meta=%s action=%s",
+            "更新indexKV dataset=%s meta=%s action=%s",
+            self._dataset.name,
+            meta_name,
+            action,
+        )
+        return result
+    
+    """
+    更新、追加、移除 FileMeta.file_property 字段。（文件中的kv标签在数据库中的索引）
+    """
+    def _file_property(
+        self, meta_name: str, action: str, value: Mapping[str, Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        suffix = "" if action == "replace" else f"/{action}"
+        result = _response(
+            self._client._request(
+                "POST",
+                f"{self._base}/meta/file-kv{suffix}",
+                auth="required",
+                params={"metaName": meta_name},
+                json=dict(value),
+            )
+        )
+        self._client.logger.info(
+            "更新fileKV dataset=%s meta=%s action=%s",
             self._dataset.name,
             meta_name,
             action,
@@ -532,6 +559,22 @@ class DatasetMetaCollection:
         self, meta_name: str, value: Mapping[str, Any]
     ) -> ApiResponse[dict[str, Any]]:
         return self._property(meta_name, "remove", value)
+
+    
+    def update_file_property(
+        self, meta_name: str, value: Mapping[str, Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        return self._file_property(meta_name, "replace", value)
+
+    def append_file_property(
+        self, meta_name: str, value: Mapping[str, Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        return self._file_property(meta_name, "append", value)
+
+    def remove_file_property(
+        self, meta_name: str, value: Mapping[str, Any]
+    ) -> ApiResponse[dict[str, Any]]:
+        return self._file_property(meta_name, "remove", value)
 
     def sts(self) -> STSCredentials:
         response = ApiResponse.from_dict(
