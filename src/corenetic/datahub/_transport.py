@@ -79,7 +79,9 @@ class Transport:
             )
         if isinstance(body, dict) and body.get("success") is False:
             message = body.get("message") or body.get("error") or "DataHub 业务请求失败"
-            self._report_failure(method, request_url, response.status_code, body.get("code"), message, body)
+            self._report_failure(
+                method, request_url, response.status_code, body.get("code"), message, body
+            )
             raise APIError(
                 message,
                 status_code=response.status_code,

@@ -12,7 +12,8 @@ import httpx
 from ._logging import configure_logging, mask_token
 from ._transport import AuthMode, Transport
 from .exceptions import AuthenticationError, DataHubError
-from .models import ApiResponse, Dataset
+from .model_operations import ModelCollection
+from .models import ApiResponse, Dataset, Model
 from .operations import (
     ClientInfo,
     DatasetCollection,
@@ -60,6 +61,7 @@ class DataHubClient:
         self.user = UserResource(self)
         self.tags = TagCollection(self)
         self.datasets = DatasetCollection(self)
+        self.models = ModelCollection(self)
 
         self.logger.info(
             "初始化 SDK version=%s server=%s domainId=%s token=%s",
@@ -117,6 +119,12 @@ class DataHubClient:
         if not name:
             raise ValueError("数据集名称不能为空")
         return Dataset(name=name, _client=self)
+
+    def model(self, name: str) -> Model:
+        """Select one model and expose its scoped operations."""
+        if not name:
+            raise ValueError("模型名称不能为空")
+        return Model(name=name, _client=self)
 
     def _fetch_user(self) -> ApiResponse[dict[str, Any]]:
         value = self._transport.request("GET", "/api/v1/user/info", auth="required")

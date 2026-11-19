@@ -115,6 +115,82 @@ print(dataset.files.read_text("notes/hello.txt"))
 大文件上传使用 OSS V2 Uploader 的分片和断点续传能力。STS 凭证临近过期时自动刷新；
 不存在对象的查询结果默认缓存 60 秒。
 
+## 模型操作
+
+仅封装 `docs/模型.md` 中列出的能力（不包含模型创建/编辑等 UI 专属接口）：
+
+```python
+client = dh.login()
+
+for model in client.models.search(keyword="ai_skill"):
+    print(model.name, model.source)
+
+model = client.model("ai_skill_finetune_platform")
+print(model.refresh().display_name)
+for version in model.versions.list():
+    print(version.version, version.source)
+
+artifacts = model.artifacts("v1").first_or_raise()
+for item in artifacts.artifacts:
+    print(item.path, item.size, item.directory)
+
+# 上传本地目录 / 单个文件（自动获取 STS、必要时创建版本）
+model.upload("./local-model-dir", "v2")
+model.upload_file("v2", "./weights.bin", object_key="ckpt/weights.bin")
+
+# 下载整版本 / 单个文件
+model.download("v1", "./downloads")  # → ./downloads/${modelName}/${modelVersion}/
+model.download_file("v1", "ckpt/weights.bin", "./weights.bin")
+
+# 删除产物
+model.delete_artifact("v2", "ckpt/weights.bin")
+```
+
+## 命令行
+
+安装 whl / editable 后提供两个入口。模型 CLI 采用：
+
+- `version`：版本子命令组（list/latest/create/delete）
+- `ls` / `tree` / `rm`：版本内产物列表、树形查看与删除（`artifacts` / `delete-artifact` 为兼容别名）
+- `upload` / `download`：支持目录与单文件
+
+```bash
+# 数据集
+corenetic-dataset list --keyword robot
+corenetic-dataset get check_data_process
+corenetic-dataset update-quality-tags check_data_process high,L2
+corenetic-dataset metas check_data_process --folder uploads
+corenetic-dataset upload check_data_process ./a.mp4 --folder uploads
+
+# 模型
+corenetic-model list --keyword ai_skill
+corenetic-model get ai_skill_finetune_platform
+corenetic-model version list ai_skill_finetune_platform
+corenetic-model version latest ai_skill_finetune_platform
+corenetic-model ls ai_skill_finetune_platform v1
+corenetic-model tree ai_skill_finetune_platform v1
+corenetic-model upload ai_skill_finetune_platform v2 ./local-model-dir
+corenetic-model upload ai_skill_finetune_platform v2 ./weights.bin --key ckpt/weights.bin
+corenetic-model download ai_skill_finetune_platform v1 ./downloads
+corenetic-model download ai_skill_finetune_platform v1 ./weights.bin --file ckpt/weights.bin
+corenetic-model rm ai_skill_finetune_platform v2 ckpt/weights.bin
+```
+
+### Tab 补全
+
+依赖已包含 `argcomplete`。在 shell 中执行一次：
+
+```bash
+# bash
+eval "$(corenetic-model completion bash)"
+eval "$(corenetic-dataset completion bash)"
+
+# zsh
+eval "$(corenetic-model completion zsh)"
+```
+
+认证默认读取 `CORENETIC_DATAHUB_TOKEN` / `CORENETIC_DATAHUB_ENDPOINT`，也可用 `--token` / `--server`。
+
 ## 流式与异步遍历
 
 搜索对象在进入 `for`/`async for` 时才发送请求，并自动翻页，适合大型数据集。

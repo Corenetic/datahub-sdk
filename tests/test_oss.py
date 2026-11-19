@@ -169,4 +169,7 @@ def test_file_collection_supports_sync_and_async_generators(monkeypatch):
     async def collect():
         return [item async for item in files.aiter()]
 
-    assert [item["size"] for item in asyncio.run(collect())] == [1, 2]
+    async_result = asyncio.run(collect())
+    assert [item.size for item in async_result] == [1, 2]
+    assert [item.path for item in async_result] == ["a.bin", "b.bin"]
+    assert closed == [True]

@@ -409,7 +409,17 @@ class DatasetMetaCollection:
         **filters: Any,
     ) -> FileMetaSearch:
         """Build lazy Meta search criteria; requests start on iteration."""
-        return FileMetaSearch(self, page_size=page_size, page_num=page_num, folder=folder, keyword=keyword, property_filter=property_filter, order_field=order_field, order_direction=order_direction, **filters)
+        return FileMetaSearch(
+            self,
+            page_size=page_size,
+            page_num=page_num,
+            folder=folder,
+            keyword=keyword,
+            property_filter=property_filter,
+            order_field=order_field,
+            order_direction=order_direction,
+            **filters,
+        )
 
     def iter_pages(
         self,
