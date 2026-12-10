@@ -1,23 +1,26 @@
-name: sdkTrainingVerify
+name: sdkTrainingVerify003
 displayName: SDK训练任务验证
 description: corenetic-datahub SDK / corenetic-train submit verification
 associatedModel: yolo-fruit
-modelVersion: 1.0.9
+modelVersion: 1.0.11
 imageSource: CUSTOM
 imageName: ubuntu
-imageUrl: corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/ubuntu:modelscope1.32.0-pytorch2.8.0-gpu-py310-cu124-ubuntu22.04-fix
+imageUrl: corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/ubuntu:modelscope1.32.0-pytorch2.8.0-gpu-py310-cu124-ubuntu22.04-261210
 datasets:
   - coco2017_fruit
 startupShell: |-
   #!/bin/bash
   export GITHUB_ACTIONS=true
+  echo "ls -alh /dh/datasets/coco2017_fruit/data/"
+  ls -alh /dh/datasets/coco2017_fruit/data/
+  echo "-----------------------------------"
   python train_yolo.py \
     --model yolo11n.pt \
     --epochs 5 \
     --imgsz 640 \
     --batch 16 \
     --version v0.1 \
-    --data /dh/coco2017_fruit-dev/data/coco2017_fruit3_yolo/fruit3_coco.yaml
+    --data /dh/datasets/coco2017_fruit/data/coco2017_fruit3_yolo/fruit3_coco.yaml
 pythonVersion: python3.10
 requiredDeps:
   - ultralytics-opencv-headless>=8.3.0

@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import httpx
 
+from ._config import (
+    DEFAULT_DOMAIN_ID,
+    DEFAULT_ENDPOINT,
+    UNAUTHENTICATED_MESSAGE,
+    ResolvedCredentials,
+    resolve_credentials,
+)
 from ._logging import configure_logging, mask_token
 from ._transport import AuthMode, Transport
 from .exceptions import AuthenticationError, DataHubError
@@ -21,9 +27,6 @@ from .operations import (
     UserResource,
 )
 from .training_operations import TrainingJobResource, TrainingOperations
-
-DEFAULT_ENDPOINT = "https://datahub.corenetic.ai"
-DEFAULT_DOMAIN_ID = 1
 
 try:
     __version__ = version("corenetic-datahub")
@@ -39,17 +42,18 @@ class DataHubClient:
         *,
         server: str | None = None,
         token: str | None = None,
-        domain_id: int = DEFAULT_DOMAIN_ID,
+        domain_id: int | None = None,
         organization_id: int | None = None,
         timeout: float = 30,
         startup_check: bool = True,
         http_client: httpx.Client | None = None,
     ) -> None:
-        self.server = (
-            server or os.getenv("CORENETIC_DATAHUB_ENDPOINT") or DEFAULT_ENDPOINT
-        ).rstrip("/")
-        self.token = token or os.getenv("CORENETIC_DATAHUB_TOKEN")
-        self.domain_id = domain_id
+        credentials = resolve_credentials(server=server, token=token, domain_id=domain_id)
+        self._credentials = credentials
+        self.server = credentials.server
+        self.token = credentials.token
+        self.token_source = credentials.token_source
+        self.domain_id = credentials.domain_id
         self.organization_id = organization_id
         self.version = __version__
         self.user_agent = f"corenetic-datahub/{self.version}"
@@ -57,6 +61,7 @@ class DataHubClient:
         self._transport = Transport(self.server, self.token, timeout, http_client)
         self._authenticated = False
         self._user: dict[str, Any] | None = None
+        self._account_announced = False
 
         self.client = ClientInfo(self)
         self.user = UserResource(self)
@@ -66,14 +71,19 @@ class DataHubClient:
         self.training = TrainingOperations(self)
 
         self.logger.info(
-            "初始化 SDK version=%s server=%s domainId=%s token=%s",
+            "初始化 SDK version=%s server=%s domainId=%s token=%s token_source=%s",
             self.version,
             self.server,
             self.domain_id,
             mask_token(self.token),
+            self.token_source,
         )
         if startup_check:
             self._startup_diagnostics()
+
+    @property
+    def credentials(self) -> ResolvedCredentials:
+        return self._credentials
 
     def _startup_diagnostics(self) -> None:
         try:
@@ -97,24 +107,78 @@ class DataHubClient:
         if token is not None:
             self.token = token
             self._transport.token = token
+            self.token_source = "arg"
             self._authenticated = False
+            self._credentials = ResolvedCredentials(
+                server=self.server,
+                token=self.token,
+                token_source=self.token_source,
+                domain_id=self.domain_id,
+                config_path=self._credentials.config_path,
+            )
         if not self.token:
-            raise AuthenticationError("未提供 token；请传入 token 或设置 CORENETIC_DATAHUB_TOKEN")
-        response = self._fetch_user()
+            raise AuthenticationError(UNAUTHENTICATED_MESSAGE)
+        try:
+            response = self._fetch_user()
+        except AuthenticationError:
+            raise
+        except DataHubError as exc:
+            status = getattr(exc, "status_code", None)
+            if status in {401, 403}:
+                raise AuthenticationError(
+                    "Corenetic DataHub token 无效或已过期。\n\n"
+                    "请重新执行：corenetic-auth login\n"
+                    "或更新环境变量 CORENETIC_DATAHUB_TOKEN / 配置文件中的 token。"
+                ) from exc
+            raise
         self._authenticated = True
         self._user = response.first()
+        account = (self._user or {}).get("account")
         self.logger.info(
-            "登录成功 server=%s domainId=%s token=%s account=%s",
+            "登录成功 server=%s domainId=%s token=%s account=%s displayName=%s userId=%s",
             self.server,
             self.domain_id,
             mask_token(self.token),
-            (self._user or {}).get("account"),
+            account,
+            (self._user or {}).get("displayName"),
+            (self._user or {}).get("userId") or (self._user or {}).get("id"),
         )
         return response
+
+    def announce_login(self, *, sink=None) -> str | None:
+        """Print a one-line login summary to ``sink`` (default stderr) once."""
+        import sys
+
+        if self._account_announced:
+            return None
+        account = (self._user or {}).get("account")
+        if not account:
+            return None
+        line = f"已登录 account={account} server={self.server}"
+        (sink or sys.stderr).write(line + "\n")
+        self._account_announced = True
+        return line
 
     @property
     def current_user(self) -> Mapping[str, Any] | None:
         return self._user
+
+    def auth_status(self) -> dict[str, Any]:
+        """Return a redacted login status snapshot."""
+        logged_in = bool(self._authenticated and self._user)
+        account = (self._user or {}).get("account") if logged_in else None
+        return {
+            "logged_in": logged_in,
+            "account": account,
+            "display_name": (self._user or {}).get("displayName") if logged_in else None,
+            "server": self.server,
+            "token_source": self.token_source,
+            "domain_id": self.domain_id,
+            "config_path": (
+                str(self._credentials.config_path) if self._credentials.config_path else None
+            ),
+            "sdk_version": self.version,
+        }
 
     def dataset(self, name: str) -> Dataset:
         """Select one dataset and expose its scoped operations."""
@@ -164,3 +228,12 @@ class DataHubClient:
 
     def __exit__(self, *args: object) -> None:
         self.close()
+
+
+# Re-export defaults used by older imports / tests.
+__all__ = [
+    "DEFAULT_DOMAIN_ID",
+    "DEFAULT_ENDPOINT",
+    "DataHubClient",
+    "__version__",
+]

@@ -10,6 +10,7 @@ from typing import Any, Literal
 import httpx
 
 from ._logging import LOGGER_NAME
+from ._config import UNAUTHENTICATED_MESSAGE
 from .exceptions import APIError, AuthenticationError
 
 # "required" 需要 token；"optional" 有 token 就带上；"none" 不发送凭证。
@@ -42,7 +43,7 @@ class Transport:
     ) -> Any:
         request_headers = {"Accept": "application/json", **(headers or {})}
         if auth == "required" and not self.token:
-            raise AuthenticationError("该操作需要登录；请传入 token 或设置 CORENETIC_DATAHUB_TOKEN")
+            raise AuthenticationError(UNAUTHENTICATED_MESSAGE)
         if auth != "none" and self.token:
             request_headers["Authorization"] = f"Bearer {self.token}"
 
@@ -64,6 +65,16 @@ class Transport:
             body = response.text
 
         request_url = str(response.request.url)
+        if response.status_code in {401, 403} and auth == "required":
+            message = (
+                body.get("message") or body.get("error") if isinstance(body, dict) else str(body)
+            )
+            self._report_failure(method, request_url, response.status_code, None, message, body)
+            raise AuthenticationError(
+                "Corenetic DataHub token 无效或已过期。\n\n"
+                "请重新执行：corenetic-auth login\n"
+                "或更新环境变量 CORENETIC_DATAHUB_TOKEN / 配置文件中的 token。"
+            )
         if not 200 <= response.status_code < 300:
             message = (
                 body.get("message") or body.get("error") if isinstance(body, dict) else str(body)

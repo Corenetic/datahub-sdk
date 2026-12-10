@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "corenetic-datahub"
-version = "1.0.5"
+version = "1.1.0"
 description = "Corenetic DataHub（凝珠阁）官方 Python SDK"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -26,6 +26,9 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+mcp = [
+  "mcp>=1.6,<2",
+]
 dev = [
   "build>=1.2",
   "pytest>=8",
@@ -38,12 +41,18 @@ dev = [
 Homepage = "https://datahub.corenetic.ai"
 
 [project.scripts]
+corenetic-auth = "corenetic.datahub.cli.auth:main"
 corenetic-dataset = "corenetic.datahub.cli.dataset:main"
 corenetic-model = "corenetic.datahub.cli.model:main"
 corenetic-train = "corenetic.datahub.cli.training:main"
+corenetic-mcp = "corenetic.datahub.mcp:main"
+corenetic-datahub-mcp = "corenetic.datahub.mcp:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/corenetic"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"plugin/corenetic-datahub" = "corenetic/datahub/plugin_bundle"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

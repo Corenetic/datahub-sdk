@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "corenetic-datahub": {
+      "command": "corenetic-mcp"
+    }
+  }
+}

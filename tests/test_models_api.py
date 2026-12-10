@@ -347,26 +347,16 @@ def test_artifact_tree_formatting():
 def test_cli_model_help_and_version_subcommand():
     from corenetic.datahub.cli import model as model_cli
 
-    with pytest.raises(SystemExit) as caught:
-        model_cli.main(["--help"])
-    assert caught.value.code == 0
-
-    with pytest.raises(SystemExit) as caught:
-        model_cli.main(["version", "--help"])
-    assert caught.value.code == 0
-
-    with pytest.raises(SystemExit) as caught:
-        model_cli.main(["tree", "--help"])
-    assert caught.value.code == 0
-
+    assert model_cli.main(["--help"]) == 0
+    assert model_cli.main(["version", "--help"]) == 0
+    assert model_cli.main(["tree", "--help"]) == 0
     assert model_cli.main(["completion", "bash"]) == 0
 
 
 def test_cli_dataset_help():
     from corenetic.datahub.cli import dataset as dataset_cli
 
-    with pytest.raises(SystemExit) as caught:
-        dataset_cli.main(["--help"])
-    assert caught.value.code == 0
-
+    assert dataset_cli.main(["--help"]) == 0
     assert dataset_cli.main(["completion", "zsh"]) == 0
+    assert dataset_cli.main(["login", "--help"]) == 0
+    assert dataset_cli.main(["config", "path"]) == 0

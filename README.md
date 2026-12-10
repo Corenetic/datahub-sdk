@@ -18,9 +18,28 @@ Corenetic DataHub（凝珠阁）具身智能数据平台的官方 Python 客户�
 ```bash
 pip install corenetic-datahub --index-url https://pypi.yuanluo.cloud/simple/ --extra-index-url https://pypi.org/simple --trusted-host pypi.yuanluo.cloud
 
+# MCP（Cursor / OpenAI Codex）
+pip install 'corenetic-datahub[mcp]'
+
 pip list |grep corenetic-datahub
 
 pip show corenetic-datahub
+```
+
+MCP 安装与配置见 [`docs/mcp-plugin/install/INSTALL.md`](docs/mcp-plugin/install/INSTALL.md)。
+
+## Tab 补全
+
+```bash
+# bash
+eval "$(corenetic-dataset completion bash)"
+eval "$(corenetic-model completion bash)"
+eval "$(corenetic-train completion bash)"
+
+# zsh
+eval "$(corenetic-dataset completion zsh)"
+eval "$(corenetic-model completion zsh)"
+eval "$(corenetic-train completion zsh)"
 ```
 
 > 使用内网加速下载公共依赖
@@ -114,6 +133,8 @@ print(dataset.files.read_text("notes/hello.txt"))
 
 大文件上传使用 OSS V2 Uploader 的分片和断点续传能力。STS 凭证临近过期时自动刷新；
 不存在对象的查询结果默认缓存 60 秒。
+
+更完整的 CLI / SDK 说明见 [`docs/数据集.md`](docs/数据集.md) 与 `examples/README.md`。
 
 ## 模型操作
 
@@ -287,14 +308,39 @@ set -a; source .env; set +a
 ```bash
 CORENETIC_DATAHUB_ENDPOINT=https://datahub.corenetic.ai/
 CORENETIC_DATAHUB_TOKEN=your-token
+CORENETIC_DATAHUB_CONFIG=~/.config/corenetic/datahub.yaml   # 可选，覆盖默认配置文件路径
 CORENETIC_DATAHUB_CACHE=/mnt/.datasets
 CORENETIC_DATAHUB_NOT_FOUND_CACHE_TTL=60
 CORENETIC_DATAHUB_LOG_LEVEL=INFO
 CORENETIC_DATAHUB_LOG_FORMAT=json
+CORENETIC_DATAHUB_DEBUG=1   # CLI 打印完整堆栈
 ```
+
+凭证优先级：**命令行参数 > 环境变量 > 配置文件 YAML > 默认 endpoint**。  
+可用 `corenetic-auth login` 写入 `~/.config/corenetic/datahub.yaml`。
 
 SDK 日志写入 `/tmp/log/corenetic-datahub.log`，按天滚动并保留最近 3 天。Token 在日志中
 只保留最后 5 位。
+
+## MCP（Cursor / Codex）
+
+```bash
+pip install corenetic-datahub \
+  --index-url https://pypi.yuanluo.cloud/simple/ \
+  --extra-index-url https://pypi.org/simple \
+  --trusted-host pypi.yuanluo.cloud
+pip install 'corenetic-datahub[mcp]' \
+  --index-url https://pypi.yuanluo.cloud/simple/ \
+  --extra-index-url https://pypi.org/simple \
+  --trusted-host pypi.yuanluo.cloud
+
+corenetic-auth login
+corenetic-mcp plugin install ~/.cursor/plugins/local/corenetic-datahub
+corenetic-mcp plugin print
+# Host 拉起 MCP：直接配置 command=corenetic-mcp（无需 uvx）
+```
+
+详见 [`docs/mcp-plugin/install/INSTALL.md`](docs/mcp-plugin/install/INSTALL.md)。
 
 --------------
 

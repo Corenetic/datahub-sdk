@@ -19,13 +19,16 @@ from ..training_models import TrainingStatusSnapshot
 from ..training_operations import JOB_TEMPLATE, validate_job_spec
 from ._common import (
     add_auth_args,
+    add_auth_commands,
     enable_argcomplete,
     fail,
+    handle_auth_command,
     model_to_dict,
     open_client,
     print_completion_script,
     print_items,
     print_json,
+    run_cli,
 )
 
 
@@ -41,6 +44,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     add_auth_args(parser)
     sub = parser.add_subparsers(dest="command", required=True)
+    add_auth_commands(sub)
 
     job = sub.add_parser("job", help="训练任务")
     job_sub = job.add_subparsers(dest="job_command", required=True)
@@ -546,7 +550,7 @@ def _cmd_cluster(client, args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     enable_argcomplete(parser)
     args = parser.parse_args(_normalize_global_json(argv))
@@ -558,6 +562,10 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print_completion_script("corenetic-train", args.shell)
             return 0
+
+        auth_code = handle_auth_command(args)
+        if auth_code is not None:
+            return auth_code
 
         if args.command == "job" and args.job_command == "init":
             return _cmd_job_init(args)
@@ -648,6 +656,10 @@ def main(argv: list[str] | None = None) -> int:
 
     fail("未知命令")
     return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    return run_cli(lambda: _main(argv))
 
 
 if __name__ == "__main__":

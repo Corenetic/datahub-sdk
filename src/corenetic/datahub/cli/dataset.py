@@ -8,13 +8,17 @@ from pathlib import Path
 
 from ._common import (
     add_auth_args,
+    add_auth_commands,
     enable_argcomplete,
     fail,
+    handle_auth_command,
     model_to_dict,
+    normalize_global_flags,
     open_client,
     print_completion_script,
     print_items,
     print_json,
+    run_cli,
 )
 
 
@@ -25,6 +29,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     add_auth_args(parser)
     sub = parser.add_subparsers(dest="command", required=True)
+    add_auth_commands(sub)
 
     list_p = sub.add_parser("list", help="列出/搜索数据集")
     list_p.add_argument("--keyword")
@@ -110,14 +115,18 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     enable_argcomplete(parser)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(normalize_global_flags(argv))
 
     if args.command == "completion":
         print_completion_script("corenetic-dataset", args.shell)
         return 0
+
+    auth_code = handle_auth_command(args)
+    if auth_code is not None:
+        return auth_code
 
     with open_client(args) as client:
         if args.command == "list":
@@ -289,6 +298,10 @@ def main(argv: list[str] | None = None) -> int:
 
     fail(f"未知命令: {args.command}")
     return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    return run_cli(lambda: _main(argv))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+# OpenAI Codex MCP 配置片段（写入 ~/.codex/config.toml）
+# 推荐先执行：corenetic-auth login
+
+[mcp_servers.corenetic-datahub]
+command = "corenetic-mcp"
+env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]
+startup_timeout_sec = 20
+tool_timeout_sec = 120
