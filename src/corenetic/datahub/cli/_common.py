@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,8 @@ def print_json(value: Any) -> None:
 def model_to_dict(value: Any) -> Any:
     if hasattr(value, "raw") and isinstance(value.raw, dict) and value.raw:
         return value.raw
+    if is_dataclass(value):
+        return asdict(value)
     if hasattr(value, "__dict__"):
         data = {
             key: item

@@ -8,7 +8,7 @@
 (.venv)  ~$ python examples/iterate_datasets.py 
 
 -------------------------------- datasets --------------------------------
-dataset: coco2017_fruit-dev IMAGE
+dataset: coco2017_fruit IMAGE
 dataset: check_data_process MULTI
 dataset: test2 IMAGE
 dataset: ds04 IMAGE

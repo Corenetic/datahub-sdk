@@ -20,6 +20,7 @@ from .operations import (
     TagCollection,
     UserResource,
 )
+from .training_operations import TrainingJobResource, TrainingOperations
 
 DEFAULT_ENDPOINT = "https://datahub.corenetic.ai"
 DEFAULT_DOMAIN_ID = 1
@@ -62,6 +63,7 @@ class DataHubClient:
         self.tags = TagCollection(self)
         self.datasets = DatasetCollection(self)
         self.models = ModelCollection(self)
+        self.training = TrainingOperations(self)
 
         self.logger.info(
             "初始化 SDK version=%s server=%s domainId=%s token=%s",
@@ -125,6 +127,10 @@ class DataHubClient:
         if not name:
             raise ValueError("模型名称不能为空")
         return Model(name=name, _client=self)
+
+    def training_job(self, task_uid: str) -> TrainingJobResource:
+        """Select one model-training task by UID."""
+        return self.training.job(task_uid)
 
     def _fetch_user(self) -> ApiResponse[dict[str, Any]]:
         value = self._transport.request("GET", "/api/v1/user/info", auth="required")

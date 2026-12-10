@@ -191,6 +191,36 @@ eval "$(corenetic-model completion zsh)"
 
 认证默认读取 `CORENETIC_DATAHUB_TOKEN` / `CORENETIC_DATAHUB_ENDPOINT`，也可用 `--token` / `--server`。
 
+## 模型训练任务
+
+训练任务 SDK 入口为 `client.training`，CLI 为 `corenetic-train`：
+
+```bash
+# 生成模板、纯本地校验、提交
+corenetic-train job init training-job.yaml
+corenetic-train job submit --file training-job.yaml --dry-run
+corenetic-train job submit --file training-job.yaml
+
+# 查询与类似 top 的刷新界面
+corenetic-train job ls --status QUEUED,RUNNING
+corenetic-train job status TASK_UID
+corenetic-train job status TASK_UID --watch
+
+# 生命周期和日志
+corenetic-train job stop TASK_UID
+corenetic-train job destroy TASK_UID
+corenetic-train job rm TASK_UID
+corenetic-train job logs TASK_UID --tail 200 --follow
+
+# 集群
+corenetic-train cluster stats
+corenetic-train cluster dashboard
+corenetic-train cluster node
+```
+
+所有命令支持全局 `--json`，详细说明与 SDK 示例见
+[`docs/训练任务.md`](docs/训练任务.md) 和 `examples/training_job.py`。
+
 ## 流式与异步遍历
 
 搜索对象在进入 `for`/`async for` 时才发送请求，并自动翻页，适合大型数据集。

@@ -1,0 +1,39 @@
+name: sdkTrainingVerify
+displayName: SDK训练任务验证
+description: corenetic-datahub SDK / corenetic-train submit verification
+associatedModel: yolo-fruit
+modelVersion: 1.0.9
+imageSource: CUSTOM
+imageName: ubuntu
+imageUrl: corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/ubuntu:modelscope1.32.0-pytorch2.8.0-gpu-py310-cu124-ubuntu22.04-fix
+datasets:
+  - coco2017_fruit
+startupShell: |-
+  #!/bin/bash
+  export GITHUB_ACTIONS=true
+  python train_yolo.py \
+    --model yolo11n.pt \
+    --epochs 5 \
+    --imgsz 640 \
+    --batch 16 \
+    --version v0.1 \
+    --data /dh/coco2017_fruit-dev/data/coco2017_fruit3_yolo/fruit3_coco.yaml
+pythonVersion: python3.10
+requiredDeps:
+  - ultralytics-opencv-headless>=8.3.0
+  - torch==2.11.0+cu128
+  - torchvision==0.26.0+cu128
+  - opencv-python>=4.8.0
+  - matplotlib
+  - numpy==1.26.4
+  - Pillow>=10.0.0
+  - PyYAML>=6.0
+  - tensorboard>=2.14.0
+createVenv: true
+priority: 2
+gpuType: "4090"
+gpuCount: 1
+maxRunSeconds: 1800
+codeRepoName: benchmark-training-job
+codeRepoUrl: https://gitlab.corenetic.ai/common/benchmark-training-job.git
+codeRepoBranch: yolo
