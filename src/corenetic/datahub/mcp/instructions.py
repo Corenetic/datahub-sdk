@@ -25,6 +25,7 @@ INSTRUCTIONS = """\
   codeRepo* 从 git remote 解析（git→https）；不写 cpuCores/memGib。
 - 必填：name、displayName、associatedModel、imageSource、imageName、imageUrl、
   datasets、startupShell、pythonVersion、gpuType（4090|A100|H100）、gpuCount。
+- `resumeShell`：续训命令（建议在 generate/submit 时确认；空则 restart+resume 回退 startupShell）。
 - 提交前必须 `train_job_validate` 或 `train_job_submit(dry_run=true)`；失败则修正后重试。
 - 用户明确同意后再 `train_job_submit(dry_run=false)`。
 - `train_job_logs` 只取有限 tail（≤500），禁止无限 follow。

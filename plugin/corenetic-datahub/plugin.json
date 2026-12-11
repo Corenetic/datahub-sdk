@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "corenetic-datahub",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "凝珠阁 DataHub：数据集、模型与训练任务的 MCP、Skills 与 Commands",
   "author": {
     "name": "jian.li"

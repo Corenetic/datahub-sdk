@@ -88,8 +88,11 @@ def test_train_template_validates_locally():
     assert json.loads(completed.stdout)["ok"] is True
     text = template.read_text(encoding="utf-8")
     assert "codeRepoUrl" in text
+    assert "resumeShell" in text
     assert "cpuCores" not in text
     assert "memGib" not in text
+    assert "resumeShell" in (ROOT / "commands" / "generate-train.md").read_text(encoding="utf-8")
+    assert "resumeShell" in (ROOT / "commands" / "submit-train.md").read_text(encoding="utf-8")
 
 
 def test_draft_job_context_helpers():

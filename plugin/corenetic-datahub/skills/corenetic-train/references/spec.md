@@ -13,11 +13,17 @@
 - `imageSource`：`OFFICIAL` 或 `CUSTOM`（短镜像展开后为 CUSTOM）
 - `imageName`、`imageUrl`
 - `datasets`：至少 1 个非空字符串；先用 `dataset_get` 确认
-- `startupShell`、`pythonVersion`
+- `startupShell`：首次启动命令；`pythonVersion`
 - `gpuType`：`4090`、`A100`、`H100`
 - `gpuCount`：大于 0 的整数
 - `maxRunSeconds`：正整数秒（交互时可输入 `30m` / `1h`，脚本转秒）
 - `codeRepoName` / `codeRepoUrl` / `codeRepoBranch`：`/generate-train` 从 git remote 解析；git/ssh → https
+
+## 续训（强烈建议在 generate / submit 时确认）
+
+- `resumeShell`：续训命令（字符串，可为空）。
+  - 创建任务时写入；后续 `restart` 且 `resume=true` 时**优先**执行 `resumeShell`；未填写则执行 `startupShell`。
+  - `/generate-train`、`/submit-train` 都应向用户确认是否填写。
 
 ## 镜像短形式
 
@@ -34,11 +40,12 @@ corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/${name}:${ta
 ## 可选（类型须正确）
 
 - `description`、`requiredDeps`、`createVenv`、`priority`
+- `resumeShell`（见上；建议交互确认）
 - `shmGib`、`retentionSeconds`：非负整数（若出现）
 
 ## 路径
 
 容器内数据集路径常见为 `/dh/datasets/<name>/`。  
-`startupShell` 占位需在提交前改成真实训练命令。
+`startupShell` / `resumeShell` 占位需在提交前改成真实训练/续训命令。
 
-不要把 token、镜像仓库密码写进 `startupShell` 或对话。
+不要把 token、镜像仓库密码写进 `startupShell`、`resumeShell` 或对话。

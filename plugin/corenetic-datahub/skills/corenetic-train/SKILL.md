@@ -56,6 +56,8 @@ corenetic-auth login
    - `modelVersion`（尽量填最新；可改）
    - `imageUrl`：至少 `name:tag` → `--expand-image` 补全 registry 前缀；写 `imageSource`/`imageName`
    - `datasets`（`dataset_get` 核对）
+   - `startupShell`（首次启动，必填）
+   - `resumeShell`（续训命令，建议填写；空则重启 resume 时回退 `startupShell`）
    - `maxRunSeconds`：接受 `30m`/`1h`/秒 → `--parse-duration`
    - 三个 `codeRepo*`（脚本解析，可改）
 3. **不要**写入 `cpuCores`、`memGib`。
@@ -83,7 +85,7 @@ corenetic-auth login
 
 ### 5. 提交
 
-校验通过后，向用户展示 name / 模型 / 数据集 / gpuType / gpuCount / maxRunSeconds。  
+校验通过后，向用户展示 name / 模型 / 数据集 / gpuType / gpuCount / maxRunSeconds，以及 `startupShell` / `resumeShell` 是否已填。  
 **明确同意**后再 `train_job_submit(dry_run=false)`，回复 `task_uid`。
 
 ### 6. 观察

@@ -11,6 +11,10 @@ datasets:
 startupShell: |-
   #!/bin/bash
   python train.py --data /dh/datasets/dataset-name/
+resumeShell: |-
+  #!/bin/bash
+  # 续训命令；重启且 resume=true 时优先执行。可留空则回退 startupShell
+  python train.py --resume --data /dh/datasets/dataset-name/
 pythonVersion: python3.10
 gpuType: "4090"
 gpuCount: 1

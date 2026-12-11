@@ -40,6 +40,8 @@ description: 交互生成本地训练任务 YAML 模版（generate，不提交�
 | `modelVersion` | 是 | `model_versions` 尽量填最新；展示后允许用户改 |
 | `imageUrl` | 是 | 用户至少给 `name:tag`。用脚本 `--expand-image` 补全为 `corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/${name}:${tag}`，并设 `imageSource=CUSTOM`、`imageName` |
 | `datasets` | 是 | 用户提供列表；每项用 `dataset_get` 核对。挂载路径提示 `/dh/datasets/<name>/` |
+| `startupShell` | 是 | 首次启动命令；按 dataset 给占位后请用户改成真实训练命令 |
+| `resumeShell` | 建议 | **续训命令**。重启且 `resume=true` 时优先执行本字段；为空则回退到 `startupShell`。向用户询问；可留空字符串 |
 | `maxRunSeconds` | 是 | 用户可用 `30m` / `1h` / 秒数；`--parse-duration` 转成秒写入 |
 | `codeRepoName` | 是 | 脚本从 `git remote` 解析 |
 | `codeRepoUrl` | 是 | 脚本解析；**git/ssh 协议转 https** |
@@ -50,10 +52,10 @@ description: 交互生成本地训练任务 YAML 模版（generate，不提交�
 写入模版时带上（用户未特别要求则用默认）：
 
 - `imageSource: CUSTOM`（由镜像展开得出）
-- `startupShell`：按首个 dataset 生成占位（见 assets 模版），提醒用户改真实训练命令
 - `pythonVersion: python3.10`
 - `gpuType: "4090"`、`gpuCount: 1`
 - **不要**写入 `cpuCores`、`memGib`
+
 
 ## 3. 写出文件
 
