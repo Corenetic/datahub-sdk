@@ -49,10 +49,14 @@ def _build_parser() -> argparse.ArgumentParser:
     job = sub.add_parser("job", help="训练任务")
     job_sub = job.add_subparsers(dest="job_command", required=True)
 
-    init_p = job_sub.add_parser("init", help="生成标准 JSON/YAML 任务配置")
-    init_p.add_argument("file", nargs="?", default="training-job.yaml")
-    init_p.add_argument("--format", choices=["json", "yaml"])
-    init_p.add_argument("--force", action="store_true")
+    # Prefer "generate" (kubectl/KubeRay style: emit local YAML without submit).
+    # "init" kept as a compatibility alias.
+    generate_help = "生成本地 JSON/YAML 任务模版（不提交；对齐 kubectl/KubeRay generate/dry-run）"
+    for generate_name in ("generate", "init"):
+        generate_p = job_sub.add_parser(generate_name, help=generate_help)
+        generate_p.add_argument("file", nargs="?", default="training-job.yaml")
+        generate_p.add_argument("--format", choices=["json", "yaml"])
+        generate_p.add_argument("--force", action="store_true")
 
     submit = job_sub.add_parser("submit", help="从 JSON/YAML 提交训练任务")
     submit.add_argument("-f", "--file", required=True, help="配置文件；- 表示 stdin")
@@ -319,11 +323,22 @@ def _confirm(message: str, *, yes: bool) -> None:
         fail("已取消", code=2)
 
 
-def _cmd_job_init(args: argparse.Namespace) -> int:
+def _cmd_job_generate(args: argparse.Namespace) -> int:
     path = _write_template(args.file, args.format, force=args.force)
     if args.json:
-        print_json({"file": str(path), "format": args.format or path.suffix.lstrip(".")})
+        print_json(
+            {
+                "file": str(path),
+                "format": args.format or path.suffix.lstrip(".") or "yaml",
+                "command": args.job_command,
+            }
+        )
     else:
+        if args.job_command == "init":
+            print(
+                "提示: `job init` 已兼容保留；推荐使用 `corenetic-train job generate`",
+                file=sys.stderr,
+            )
         print(path)
     return 0
 
@@ -567,8 +582,8 @@ def _main(argv: list[str] | None = None) -> int:
         if auth_code is not None:
             return auth_code
 
-        if args.command == "job" and args.job_command == "init":
-            return _cmd_job_init(args)
+        if args.command == "job" and args.job_command in {"generate", "init"}:
+            return _cmd_job_generate(args)
         if args.command == "job" and args.job_command == "submit" and args.dry_run:
             return _cmd_job_submit(None, args)
 

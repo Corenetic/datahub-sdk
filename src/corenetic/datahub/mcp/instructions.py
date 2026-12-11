@@ -19,6 +19,10 @@ INSTRUCTIONS = """\
 - 训练配置里的 `associatedModel` 必须先用 model tools 核对。
 
 训练任务：
+- 生成本地 YAML 模版走交互流程（Cursor `/generate-train`，CLI `job generate`；`init` 仅为兼容别名）：
+  name/displayName/description 可自动草稿；associatedModel/datasets 需用户确认；
+  image 可用 name:tag 补全内网 registry；maxRunSeconds 支持 30m/1h；
+  codeRepo* 从 git remote 解析（git→https）；不写 cpuCores/memGib。
 - 必填：name、displayName、associatedModel、imageSource、imageName、imageUrl、
   datasets、startupShell、pythonVersion、gpuType（4090|A100|H100）、gpuCount。
 - 提交前必须 `train_job_validate` 或 `train_job_submit(dry_run=true)`；失败则修正后重试。
@@ -26,6 +30,7 @@ INSTRUCTIONS = """\
 - `train_job_logs` 只取有限 tail（≤500），禁止无限 follow。
 - `train_job_stop` / `train_job_destroy` 必须先向用户说明后果，并传 `confirm=true`。
 - MCP 无 delete；不要编造危险 API。
+- 可选询问 git add/commit/push；仅用户同意后执行，禁止 force push。
 
 约束：
 - 只用本 MCP 提供的 tools，不要编造 API 路径或假造返回。

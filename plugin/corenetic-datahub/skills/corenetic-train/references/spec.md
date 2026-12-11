@@ -2,26 +2,43 @@
 
 `train_job_validate` 与 `scripts/validate_job.py` 使用同一套 SDK 校验，不访问网络。
 
-## 必填
+交互生成本地 YAML 请走 **`/generate-train`**（CLI：`corenetic-train job generate`），并用 `scripts/draft_job_context.py` 拉 git / 镜像 / 超时草稿。  
+命名对齐：Kubernetes/KubeRay 用 generate/dry-run 出本地 YAML；`job init` / 旧命令名仅兼容。
+
+## 必填（提交前）
 
 - `name`、`displayName`
 - `associatedModel`：先用 `model_get` 确认存在
-- `imageSource`：`OFFICIAL` 或 `CUSTOM`
+- `modelVersion`：`/generate-train` 流程中视为必填；尽量用 `model_versions` 最新值，允许用户改
+- `imageSource`：`OFFICIAL` 或 `CUSTOM`（短镜像展开后为 CUSTOM）
 - `imageName`、`imageUrl`
 - `datasets`：至少 1 个非空字符串；先用 `dataset_get` 确认
 - `startupShell`、`pythonVersion`
 - `gpuType`：`4090`、`A100`、`H100`
 - `gpuCount`：大于 0 的整数
+- `maxRunSeconds`：正整数秒（交互时可输入 `30m` / `1h`，脚本转秒）
+- `codeRepoName` / `codeRepoUrl` / `codeRepoBranch`：`/generate-train` 从 git remote 解析；git/ssh → https
+
+## 镜像短形式
+
+用户可只填 `name:tag`，展开为：
+
+```text
+corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/${name}:${tag}
+```
+
+## 不要写入模版
+
+- `cpuCores`、`memGib`（由平台默认；`/generate-train` 不收集）
 
 ## 可选（类型须正确）
 
-- `modelVersion`、`description`、`requiredDeps`、`createVenv`、`priority`
-- `codeRepoName` / `codeRepoUrl` / `codeRepoBranch`
-- `cpuCores`、`memGib`、`shmGib`、`maxRunSeconds`、`retentionSeconds`：非负整数
+- `description`、`requiredDeps`、`createVenv`、`priority`
+- `shmGib`、`retentionSeconds`：非负整数（若出现）
 
 ## 路径
 
-容器内数据集路径常见为 `/dh/datasets/<name>/`（与 `examples/training-job-example.yaml` 一致）。  
-模板里的路径是占位，提交前按用户真实挂载改 `startupShell`。
+容器内数据集路径常见为 `/dh/datasets/<name>/`。  
+`startupShell` 占位需在提交前改成真实训练命令。
 
 不要把 token、镜像仓库密码写进 `startupShell` 或对话。

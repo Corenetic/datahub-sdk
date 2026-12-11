@@ -276,11 +276,22 @@ def test_log_url_and_decode():
     assert ended.terminal
 
 
-def test_job_init_and_dry_run_are_local(tmp_path, capsys):
+def test_job_generate_and_dry_run_are_local(tmp_path, capsys):
     path = tmp_path / "job.yaml"
-    assert training_cli.main(["job", "init", str(path)]) == 0
+    assert training_cli.main(["job", "generate", str(path), "--json"]) == 0
+    generated = json.loads(capsys.readouterr().out)
+    assert generated["file"] == str(path)
+    assert generated["command"] == "generate"
     assert path.is_file()
     assert yaml_safe_load(path)["maxRunSeconds"] == 1800
+    assert "cpuCores" not in yaml_safe_load(path)
+
+    # Compatibility alias still works.
+    alias = tmp_path / "job-alias.yaml"
+    assert training_cli.main(["job", "init", str(alias), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["file"] == str(alias)
+    assert payload["command"] == "init"
 
     assert training_cli.main(["job", "submit", "-f", str(path), "--dry-run"]) == 0
     assert "valid:" in capsys.readouterr().out

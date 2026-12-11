@@ -27,6 +27,7 @@ REQUIRED_COMMANDS = {
     "get-model.md",
     "list-model-versions.md",
     "list-model-artifacts.md",
+    "generate-train.md",
     "list-train-jobs.md",
     "train-status.md",
     "validate-train.md",
@@ -85,3 +86,42 @@ def test_train_template_validates_locally():
     )
     assert completed.returncode == 0, completed.stderr
     assert json.loads(completed.stdout)["ok"] is True
+    text = template.read_text(encoding="utf-8")
+    assert "codeRepoUrl" in text
+    assert "cpuCores" not in text
+    assert "memGib" not in text
+
+
+def test_draft_job_context_helpers():
+    script = ROOT / "skills" / "corenetic-train" / "scripts" / "draft_job_context.py"
+    duration = subprocess.run(
+        [sys.executable, str(script), "--parse-duration", "1h30m"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert duration.returncode == 0, duration.stderr
+    assert json.loads(duration.stdout)["maxRunSeconds"] == 5400
+
+    image = subprocess.run(
+        [sys.executable, str(script), "--expand-image", "ubuntu:py310-cu124"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert image.returncode == 0, image.stderr
+    payload = json.loads(image.stdout)
+    assert payload["imageName"] == "ubuntu"
+    assert payload["imageUrl"].endswith("/ubuntu:py310-cu124")
+
+    ctx = subprocess.run(
+        [sys.executable, str(script), "--cwd", str(ROOT.parents[2])],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert ctx.returncode == 0, ctx.stderr
+    body = json.loads(ctx.stdout)
+    assert "suggestedName" in body
+    if body.get("codeRepoUrl"):
+        assert body["codeRepoUrl"].startswith("https://")

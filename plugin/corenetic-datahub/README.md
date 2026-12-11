@@ -19,7 +19,7 @@
 | 认证 | `/dh-whoami` |
 | 数据集 | `/list-datasets` `/get-dataset` `/list-dataset-metas` |
 | 模型 | `/list-models` `/get-model` `/list-model-versions` `/list-model-artifacts` |
-| 训练 | `/list-train-jobs` `/train-status` `/validate-train` `/submit-train` `/train-logs` `/cluster-stats` `/stop-train` `/destroy-train` |
+| 训练 | `/generate-train` `/list-train-jobs` `/train-status` `/validate-train` `/submit-train` `/train-logs` `/cluster-stats` `/stop-train` `/destroy-train` |
 
 ## 安装
 

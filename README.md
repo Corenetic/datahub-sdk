@@ -32,11 +32,13 @@ MCP 安装与配置见 [`docs/mcp-plugin/install/INSTALL.md`](docs/mcp-plugin/in
 
 ```bash
 # bash
+eval "$(corenetic-auth completion bash)"
 eval "$(corenetic-dataset completion bash)"
 eval "$(corenetic-model completion bash)"
 eval "$(corenetic-train completion bash)"
 
 # zsh
+eval "$(corenetic-auth completion zsh)"
 eval "$(corenetic-dataset completion zsh)"
 eval "$(corenetic-model completion zsh)"
 eval "$(corenetic-train completion zsh)"
@@ -218,7 +220,7 @@ eval "$(corenetic-model completion zsh)"
 
 ```bash
 # 生成模板、纯本地校验、提交
-corenetic-train job init training-job.yaml
+corenetic-train job generate training-job.yaml
 corenetic-train job submit --file training-job.yaml --dry-run
 corenetic-train job submit --file training-job.yaml
 
