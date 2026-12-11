@@ -335,7 +335,8 @@ pip install 'corenetic-datahub[mcp]' \
   --trusted-host pypi.yuanluo.cloud
 
 corenetic-auth login
-corenetic-mcp plugin install ~/.cursor/plugins/local/corenetic-datahub
+corenetic-mcp plugin install --host cursor
+corenetic-mcp plugin install --host codex
 corenetic-mcp plugin print
 # Host 拉起 MCP：直接配置 command=corenetic-mcp（无需 uvx）
 ```

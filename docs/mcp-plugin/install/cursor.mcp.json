@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "corenetic-datahub": {
-      "command": "corenetic-mcp"
+      "command": "/ABS/PATH/TO/venv/bin/corenetic-mcp"
     }
   }
 }

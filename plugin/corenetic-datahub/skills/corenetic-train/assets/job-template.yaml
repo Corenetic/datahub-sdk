@@ -1,0 +1,17 @@
+name: example-job
+displayName: 示例训练任务
+description: 替换为真实任务说明
+associatedModel: model-name
+modelVersion: "1.0.0"
+imageSource: CUSTOM
+imageName: ubuntu
+imageUrl: corenetic-inner-registry.cn-beijing.cr.aliyuncs.com/corenetic-inner/ubuntu:modelscope1.32.0-pytorch2.8.0-gpu-py310-cu124-ubuntu22.04-261210
+datasets:
+  - dataset-name
+startupShell: |-
+  #!/bin/bash
+  python train.py --data /dh/datasets/dataset-name/
+pythonVersion: python3.10
+gpuType: "4090"
+gpuCount: 1
+maxRunSeconds: 1800

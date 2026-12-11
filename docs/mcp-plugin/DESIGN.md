@@ -268,10 +268,12 @@ plugin/corenetic-datahub/
 安装（plugin 已打进 whl）：
 
 ```bash
-corenetic-mcp plugin install ~/.cursor/plugins/local/corenetic-datahub
+corenetic-mcp plugin install --host cursor
+corenetic-mcp plugin install --host codex
 ```
 
-然后 Reload。官方 Marketplace 需开源审核，对内默认走 pip + plugin install。
+然后 Reload（Cursor）/ 重启 Codex。官方 Marketplace 需开源审核，对内默认走 pip + plugin install。  
+Codex Skills 必须平铺到 `~/.agents/skills/<skill-name>/`，不可嵌套在 plugin 子目录下。
 
 ### 5.3 OpenAI Codex
 

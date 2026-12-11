@@ -1,34 +1,22 @@
-"""Plugin bundle helpers: locate, install to a target dir, print Host configs."""
+"""Plugin bundle helpers: locate, install to Cursor/Codex layouts, print Host configs."""
 
 from __future__ import annotations
 
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from .exceptions import ConfigurationError
 
 PLUGIN_NAME = "corenetic-datahub"
+MCP_COMMAND_NAME = "corenetic-mcp"
+HostKind = Literal["cursor", "codex", "bundle", "auto"]
 
-CURSOR_MCP_SNIPPET = {
-    "mcpServers": {
-        "corenetic-datahub": {
-            "command": "corenetic-mcp",
-        }
-    }
-}
-
-CODEX_CONFIG_SNIPPET = """\
-# OpenAI Codex MCP（写入 ~/.codex/config.toml 或项目 .codex/config.toml）
-# 推荐先执行：corenetic-auth login
-
-[mcp_servers.corenetic-datahub]
-command = "corenetic-mcp"
-env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]
-startup_timeout_sec = 20
-tool_timeout_sec = 120
-"""
+CURSOR_DEFAULT_TARGET = Path.home() / ".cursor" / "plugins" / "local" / PLUGIN_NAME
+CODEX_SKILLS_ROOT = Path.home() / ".agents" / "skills"
+CURSOR_USER_MCP = Path.home() / ".cursor" / "mcp.json"
+CODEX_USER_CONFIG = Path.home() / ".codex" / "config.toml"
 
 
 def repo_plugin_root() -> Path | None:
@@ -61,37 +49,290 @@ def resolve_plugin_source(path: Path | None = None) -> Path:
     )
 
 
+def resolve_mcp_command(*, prefer_absolute: bool = True) -> str:
+    """Resolve the MCP stdio entrypoint.
+
+    Cursor / GUI hosts often do not inherit shell PATH (venv), so ``spawn
+    corenetic-mcp`` fails with ENOENT. Prefer an absolute path when found.
+    """
+    found = shutil.which(MCP_COMMAND_NAME)
+    if found:
+        path = Path(found).resolve()
+        return str(path) if prefer_absolute else MCP_COMMAND_NAME
+    # Fall back to sibling of this package's interpreter entry if installed editable.
+    # Keep bare name so Host error still points users to pip install / PATH.
+    return MCP_COMMAND_NAME
+
+
+def cursor_mcp_snippet(command: str | None = None) -> dict[str, Any]:
+    cmd = command or resolve_mcp_command()
+    return {
+        "mcpServers": {
+            PLUGIN_NAME: {
+                "command": cmd,
+            }
+        }
+    }
+
+
+def codex_config_snippet(command: str | None = None) -> str:
+    cmd = command or resolve_mcp_command()
+    return (
+        "# OpenAI Codex MCP（写入 ~/.codex/config.toml 或项目 .codex/config.toml）\n"
+        "# 推荐先执行：corenetic-auth login\n"
+        "# 若 Host 报 spawn ENOENT，请把 command 改成 `which corenetic-mcp` 的绝对路径\n"
+        "\n"
+        f"[mcp_servers.{PLUGIN_NAME}]\n"
+        f'command = "{cmd}"\n'
+        'env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]\n'
+        "startup_timeout_sec = 20\n"
+        "tool_timeout_sec = 120\n"
+    )
+
+
 def read_plugin_meta(plugin_root: Path) -> dict[str, Any]:
     return json.loads((plugin_root / "plugin.json").read_text(encoding="utf-8"))
 
 
-def install_plugin_to(target_dir: Path, *, source: Path | None = None) -> dict[str, Any]:
-    """Copy the bundled plugin tree into ``target_dir``."""
-    plugin_root = resolve_plugin_source(source)
-    dest = target_dir.expanduser().resolve()
+def list_skill_dirs(plugin_root: Path) -> list[Path]:
+    skills_root = plugin_root / "skills"
+    if not skills_root.is_dir():
+        return []
+    return sorted(
+        item
+        for item in skills_root.iterdir()
+        if item.is_dir() and (item / "SKILL.md").is_file()
+    )
+
+
+def _path_looks_like_agents_skills(path: Path) -> bool:
+    parts = [part.lower() for part in path.parts]
+    return len(parts) >= 2 and parts[-2] == ".agents" and parts[-1] == "skills"
+
+
+def _path_looks_like_cursor_plugin(path: Path) -> bool:
+    parts = [part.lower() for part in path.parts]
+    if "plugins" not in parts:
+        return False
+    try:
+        idx = parts.index("plugins")
+    except ValueError:
+        return False
+    return idx > 0 and parts[idx - 1] == ".cursor"
+
+
+def detect_host(target_dir: Path | None, host: HostKind) -> HostKind:
+    if host != "auto":
+        return host
+    if target_dir is None:
+        return "cursor"
+    resolved = target_dir.expanduser()
+    if _path_looks_like_agents_skills(resolved) or _path_looks_like_agents_skills(
+        resolved.parent
+    ):
+        return "codex"
+    if _path_looks_like_cursor_plugin(resolved) or resolved.name == PLUGIN_NAME:
+        return "cursor"
+    return "bundle"
+
+
+def default_target_for_host(host: HostKind) -> Path:
+    if host == "codex":
+        return CODEX_SKILLS_ROOT
+    if host in {"cursor", "auto"}:
+        return CURSOR_DEFAULT_TARGET
+    raise ConfigurationError("bundle 布局必须显式指定 target_dir")
+
+
+def _replace_tree(src: Path, dest: Path) -> None:
     if dest.exists():
         shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(plugin_root, dest)
+    shutil.copytree(src, dest)
+
+
+def rewrite_plugin_mcp_json(plugin_dir: Path, command: str | None = None) -> str:
+    """Rewrite installed plugin mcp.json to use a resolvable command path."""
+    cmd = command or resolve_mcp_command()
+    mcp_path = plugin_dir / "mcp.json"
+    payload = {
+        "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+        "mcpServers": {
+            PLUGIN_NAME: {
+                "type": "stdio",
+                "command": cmd,
+            }
+        },
+    }
+    mcp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return cmd
+
+
+def write_cursor_user_mcp(command: str | None = None) -> Path:
+    """Merge corenetic-datahub into ~/.cursor/mcp.json with absolute command."""
+    cmd = command or resolve_mcp_command()
+    path = CURSOR_USER_MCP
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data: dict[str, Any]
+    if path.exists() and path.stat().st_size > 0:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                data = {}
+        except json.JSONDecodeError:
+            data = {}
+    else:
+        data = {}
+    servers = data.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        servers = {}
+        data["mcpServers"] = servers
+    servers[PLUGIN_NAME] = {"command": cmd}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def ensure_codex_user_mcp(command: str | None = None) -> Path:
+    """Ensure ~/.codex/config.toml has corenetic-datahub with resolvable command."""
+    cmd = command or resolve_mcp_command()
+    path = CODEX_USER_CONFIG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    block_header = f"[mcp_servers.{PLUGIN_NAME}]"
+    new_block = (
+        f"{block_header}\n"
+        f'command = "{cmd}"\n'
+        'env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]\n'
+        "startup_timeout_sec = 20\n"
+        "tool_timeout_sec = 120\n"
+    )
+    if block_header in text:
+        # Replace existing block lines until next section or EOF.
+        lines = text.splitlines(keepends=True)
+        out: list[str] = []
+        i = 0
+        while i < len(lines):
+            if lines[i].strip() == block_header:
+                out.append(new_block if not new_block.endswith("\n") else new_block)
+                if not new_block.endswith("\n"):
+                    out.append("\n")
+                i += 1
+                while i < len(lines) and not (
+                    lines[i].startswith("[") and lines[i].strip().endswith("]")
+                ):
+                    i += 1
+                continue
+            out.append(lines[i])
+            i += 1
+        path.write_text("".join(out), encoding="utf-8")
+    else:
+        with path.open("a", encoding="utf-8") as handle:
+            if text and not text.endswith("\n"):
+                handle.write("\n")
+            handle.write("\n# Corenetic DataHub MCP\n")
+            handle.write(new_block)
+    return path
+
+
+def install_bundle(plugin_root: Path, target_dir: Path) -> dict[str, Any]:
+    """Copy the full plugin tree (Agent Plugin / Cursor Plugin layout)."""
+    dest = target_dir.expanduser().resolve()
+    _replace_tree(plugin_root, dest)
+    command = rewrite_plugin_mcp_json(dest)
     meta = read_plugin_meta(dest)
+    skills = [item.name for item in list_skill_dirs(dest)]
     return {
+        "layout": "bundle",
         "plugin": meta.get("name", PLUGIN_NAME),
         "version": meta.get("version"),
         "source": str(plugin_root),
         "target_dir": str(dest),
-        "skills": sorted(
-            item.name
-            for item in (dest / "skills").iterdir()
-            if item.is_dir() and (item / "SKILL.md").is_file()
-        )
-        if (dest / "skills").is_dir()
-        else [],
+        "skills": skills,
+        "mcp_command": command,
     }
+
+
+def install_codex_skills(plugin_root: Path, skills_root: Path) -> dict[str, Any]:
+    """Flatten ``skills/<name>`` into Codex user/project skills root.
+
+    Codex scans ``~/.agents/skills/<skill-name>/SKILL.md`` (and repo
+    ``.agents/skills/<skill-name>/``). Nesting under a plugin folder is not discovered.
+    """
+    dest_root = skills_root.expanduser().resolve()
+    if dest_root.name == PLUGIN_NAME and dest_root.parent.name == "skills":
+        # User passed .../skills/corenetic-datahub → use parent skills root.
+        dest_root = dest_root.parent
+    if not _path_looks_like_agents_skills(dest_root) and dest_root.name != "skills":
+        # Still allow explicit custom roots named skills/.
+        if dest_root.name != "skills":
+            raise ConfigurationError(
+                "Codex 布局需要 skills 根目录，例如 ~/.agents/skills 或 "
+                ".agents/skills（会把各 skill 平铺为子目录）。"
+            )
+    dest_root.mkdir(parents=True, exist_ok=True)
+    installed: list[str] = []
+    for skill_dir in list_skill_dirs(plugin_root):
+        target = dest_root / skill_dir.name
+        _replace_tree(skill_dir, target)
+        installed.append(skill_dir.name)
+    if not installed:
+        raise ConfigurationError(f"plugin 中没有任何 skill: {plugin_root}")
+    meta = read_plugin_meta(plugin_root)
+    command = resolve_mcp_command()
+    mcp_path = ensure_codex_user_mcp(command)
+    return {
+        "layout": "codex-skills",
+        "plugin": meta.get("name", PLUGIN_NAME),
+        "version": meta.get("version"),
+        "source": str(plugin_root),
+        "target_dir": str(dest_root),
+        "skills": installed,
+        "mcp_command": command,
+        "mcp_config": str(mcp_path),
+        "mcp_hint": f"已写入 Codex MCP command={command} → {mcp_path}",
+    }
+
+
+def install_plugin_to(
+    target_dir: Path | None = None,
+    *,
+    source: Path | None = None,
+    host: HostKind = "auto",
+) -> dict[str, Any]:
+    """Install plugin for Cursor (bundle) or Codex (flattened skills)."""
+    plugin_root = resolve_plugin_source(source)
+    resolved_host = detect_host(target_dir, host)
+    if target_dir is None:
+        if resolved_host == "bundle":
+            raise ConfigurationError("bundle 布局必须显式指定 target_dir")
+        target = default_target_for_host(resolved_host)
+    else:
+        target = target_dir
+
+    if resolved_host == "codex":
+        return install_codex_skills(plugin_root, target)
+    # cursor / bundle / auto→cursor
+    if resolved_host == "cursor" and target_dir is None:
+        target = CURSOR_DEFAULT_TARGET
+    result = install_bundle(plugin_root, target)
+    result["layout"] = "cursor-plugin" if resolved_host == "cursor" else "bundle"
+    if resolved_host == "cursor":
+        command = result.get("mcp_command") or resolve_mcp_command()
+        user_mcp = write_cursor_user_mcp(command)
+        result["mcp_config"] = str(user_mcp)
+        result["mcp_hint"] = (
+            f"已写入绝对路径 command={command} 到 plugin mcp.json 与 {user_mcp}；"
+            "请 Developer: Reload Window"
+        )
+    return result
 
 
 def print_host_configs() -> dict[str, str]:
     """Return printable Cursor mcp.json and Codex config.toml snippets."""
+    command = resolve_mcp_command()
     return {
-        "cursor_mcp_json": json.dumps(CURSOR_MCP_SNIPPET, ensure_ascii=False, indent=2) + "\n",
-        "codex_config_toml": CODEX_CONFIG_SNIPPET,
+        "mcp_command": command,
+        "cursor_mcp_json": json.dumps(cursor_mcp_snippet(command), ensure_ascii=False, indent=2)
+        + "\n",
+        "codex_config_toml": codex_config_snippet(command),
     }

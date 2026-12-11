@@ -1,10 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "corenetic-datahub",
-  "displayName": "Corenetic DataHub",
-  "description": "凝珠阁 DataHub：数据集 / 模型 / 训练任务 MCP 与 Skills",
-  "version": "1.0.5",
+  "version": "1.1.2",
+  "description": "凝珠阁 DataHub：数据集、模型与训练任务的 MCP、Skills 与 Commands",
   "author": {
-    "name": "Corenetic"
-  }
+    "name": "jian.li"
+  },
+  "homepage": "https://datahub.corenetic.ai",
+  "license": "LicenseRef-Proprietary",
+  "keywords": ["datahub", "dataset", "model", "training", "mcp"]
 }

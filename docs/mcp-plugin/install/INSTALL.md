@@ -1,6 +1,6 @@
 # 安装 Corenetic DataHub MCP + Plugin（Cursor / OpenAI Codex）
 
-目标：用户 **不必 git clone**，先 pip 安装 whl，再把内置 plugin 拷到 IDE 目录。
+目标：用户 **不必 git clone**，先 pip 安装 whl，再把内置 plugin 装到 IDE 目录。
 
 ---
 
@@ -25,22 +25,36 @@ corenetic-auth whoami
 凭证写入 `~/.config/corenetic/datahub.yaml`（0600）。  
 也可用环境变量 `CORENETIC_DATAHUB_TOKEN` / `CORENETIC_DATAHUB_ENDPOINT`。
 
+确保已能在终端执行 `corenetic-mcp`（通常来自 pip / venv）。
+
+> **Cursor `spawn corenetic-mcp ENOENT`**  
+> Cursor 等 GUI Host **不会**继承你在终端里 `source .venv` 的 PATH。  
+> `corenetic-mcp plugin install --host cursor` 会把 `which corenetic-mcp` 的**绝对路径**写入：
+> - `~/.cursor/plugins/local/corenetic-datahub/mcp.json`
+> - `~/.cursor/mcp.json`  
+> 然后执行 **Developer: Reload Window**。  
+> 也可用 `corenetic-mcp plugin print` 查看当前解析到的 command。
+
 ---
 
-## 1. 安装 Plugin（从 whl 内置资源拷贝）
+## 1. 安装 Plugin / Skills
 
-`plugin/` 已打进 whl。安装到 Cursor / Codex 目录：
+`plugin/` 已打进 whl。按 Host 选布局：
 
 ```bash
-# Cursor Agent Plugin（用户级，推荐）
-corenetic-mcp plugin install ~/.cursor/plugins/local/corenetic-datahub
+# Cursor Agent Plugin（用户级，推荐）→ ~/.cursor/plugins/local/corenetic-datahub
+corenetic-mcp plugin install --host cursor
 
-# Codex Skills（用户级，推荐）
-corenetic-mcp plugin install ~/.agents/skills/corenetic-datahub
+# OpenAI Codex Skills（用户级，推荐）→ ~/.agents/skills/{corenetic-dataset,corenetic-model,corenetic-train}
+corenetic-mcp plugin install --host codex
 
-# 项目级示例
-corenetic-mcp plugin install .cursor/plugins/corenetic-datahub
-corenetic-mcp plugin install .agents/skills/corenetic-datahub
+# 也可显式指定目录（布局仍由 --host / 路径自动推断）
+corenetic-mcp plugin install ~/.cursor/plugins/local/corenetic-datahub --host cursor
+corenetic-mcp plugin install ~/.agents/skills --host codex
+
+# 项目级
+corenetic-mcp plugin install .cursor/plugins/corenetic-datahub --host cursor
+corenetic-mcp plugin install .agents/skills --host codex
 ```
 
 查看内置资源路径：
@@ -63,20 +77,43 @@ corenetic-mcp plugin print
 
 | 内容 | 用户级（推荐） | 项目级 |
 |---|---|---|
-| **Agent Plugin** | `~/.cursor/plugins/local/corenetic-datahub/` | Cursor 完整 Plugin 扫描以用户级 local 为准；项目可另配 MCP |
+| **Agent / Cursor Plugin** | `~/.cursor/plugins/local/corenetic-datahub/` | `.cursor/plugins/corenetic-datahub/`（完整 Plugin 扫描以用户级 local 为准） |
 | **仅 MCP** | `~/.cursor/mcp.json` | `<项目>/.cursor/mcp.json` |
 
-装 Plugin 后：**Developer: Reload Window** → **Customize** 确认。  
+装 Plugin 后：**Developer: Reload Window** → **Customize** 确认 Skills / Commands / MCP。  
 Teams/Enterprise 需管理员开启 **Allow Local Plugin Imports**。
+
+Plugin 内含：
+
+- `.cursor-plugin/plugin.json` + 根 `plugin.json`（双清单）
+- `mcp.json`（stdio → `corenetic-mcp`）
+- `skills/corenetic-{dataset,model,train}/`
+- `commands/`（`dh-whoami`、`list-datasets`、`submit-train`、`train-status`）
 
 ### OpenAI Codex
 
 | 内容 | 用户级（推荐） | 项目级 |
 |---|---|---|
-| **Skills** | `~/.agents/skills/…`（推荐） | `<项目>/.agents/skills/…` |
+| **Skills** | `~/.agents/skills/<skill-name>/SKILL.md` | `<项目>/.agents/skills/<skill-name>/` |
 | **MCP** | `~/.codex/config.toml` | `<项目>/.codex/config.toml`（trusted project） |
 
-`plugin install` 拷的是完整 plugin 目录；Codex 主要用其中的 `skills/`。也可装到 `~/.agents/skills/corenetic-datahub` 后按需再整理。
+**重要**：Codex 扫描的是 `~/.agents/skills/<skill-name>/`，**不会**发现
+`…/corenetic-datahub/skills/<skill-name>/` 这种嵌套结构。  
+因此 `--host codex` 会把三个 skill **平铺**安装为：
+
+```text
+~/.agents/skills/corenetic-dataset/
+~/.agents/skills/corenetic-model/
+~/.agents/skills/corenetic-train/
+```
+
+MCP 流程约束另由 `corenetic-mcp` 的 initialize `instructions` 注入（弥补 Codex 未必加载 Cursor Skill 的情况）。
+
+也可：
+
+```bash
+codex mcp add corenetic-datahub -- corenetic-mcp
+```
 
 ---
 
@@ -107,12 +144,6 @@ command = "corenetic-mcp"
 env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]
 ```
 
-也可：
-
-```bash
-codex mcp add corenetic-datahub -- corenetic-mcp
-```
-
 > 不用 uvx。Host 直接调 PATH 里的 `corenetic-mcp`（pip 安装后可用）。
 
 ---
@@ -121,7 +152,7 @@ codex mcp add corenetic-datahub -- corenetic-mcp
 
 - **官方 Marketplace**：要求开源 Git 仓库 + 人工审核；本包 Proprietary，一般不上架。
 - **Team Marketplace**：公司有 Teams/Enterprise 时可 Import 内部仓库。
-- **默认对内路径**：pip 内网源 + `corenetic-mcp plugin install <target_dir>`（无需 clone，无需 OSS tgz）。
+- **默认对内路径**：pip 内网源 + `corenetic-mcp plugin install --host cursor|codex`（无需 clone，无需 OSS tgz）。
 
 ---
 
@@ -131,8 +162,10 @@ codex mcp add corenetic-datahub -- corenetic-mcp
 corenetic-auth whoami
 corenetic-mcp plugin path
 corenetic-mcp plugin print
-corenetic-mcp plugin install /tmp/corenetic-datahub-plugin-smoke
-ls /tmp/corenetic-datahub-plugin-smoke
+corenetic-mcp plugin install --host cursor
+corenetic-mcp plugin install --host codex
+ls ~/.cursor/plugins/local/corenetic-datahub/skills
+ls ~/.agents/skills/corenetic-dataset ~/.agents/skills/corenetic-model ~/.agents/skills/corenetic-train
 ```
 
 IDE：能 list tools（含 `auth_status`），Customize / Skills 可见。

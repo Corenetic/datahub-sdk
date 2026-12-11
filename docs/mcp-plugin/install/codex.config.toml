@@ -1,8 +1,10 @@
 # OpenAI Codex MCP 配置片段（写入 ~/.codex/config.toml）
-# 推荐先执行：corenetic-auth login
+# 推荐：直接执行 `corenetic-mcp plugin install --host codex`（会写入绝对路径）
+# 或 `corenetic-mcp plugin print` 复制下方片段。
+# 若报 spawn ENOENT，把 command 换成 `which corenetic-mcp` 的绝对路径。
 
 [mcp_servers.corenetic-datahub]
-command = "corenetic-mcp"
+command = "/ABS/PATH/TO/venv/bin/corenetic-mcp"
 env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]
 startup_timeout_sec = 20
 tool_timeout_sec = 120
