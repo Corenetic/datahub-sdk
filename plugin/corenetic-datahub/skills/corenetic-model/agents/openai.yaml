@@ -1,0 +1,7 @@
+interface:
+  display_name: "凝珠阁模型"
+  short_description: "查询凝珠阁模型名称、版本号、产物路径和文件大小信息"
+  default_prompt: "Use $corenetic-model to look up models, versions, and artifact files in Corenetic DataHub."
+
+policy:
+  allow_implicit_invocation: true

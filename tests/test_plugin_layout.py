@@ -61,15 +61,25 @@ def test_cursor_manifest_points_at_commands_skills_and_mcp():
 
 
 def test_skills_have_required_sections_and_sidecars():
+    import yaml
+
     for skill in (ROOT / "skills").iterdir():
         text = (skill / "SKILL.md").read_text(encoding="utf-8")
         assert "## When to use" in text
         assert "## Instructions" in text
+        assert "## Hosts" in text
+        assert f"${skill.name}" in text
         assert "auth_status" in text
         assert (skill / "references").is_dir()
         assert (skill / "assets").is_dir()
         assert (skill / "scripts").is_dir()
         assert (skill / "references" / "tools.md").is_file()
+        meta = yaml.safe_load((skill / "agents" / "openai.yaml").read_text(encoding="utf-8"))
+        assert f"${skill.name}" in meta["interface"]["default_prompt"]
+        description = meta["interface"]["short_description"]
+        assert 25 <= len(description) <= 64
+        assert meta["policy"]["allow_implicit_invocation"] is True
+        assert "dependencies" not in meta
     commands = {path.name for path in (ROOT / "commands").glob("*.md")}
     assert commands >= REQUIRED_COMMANDS
     assert (ROOT / "README.md").is_file()

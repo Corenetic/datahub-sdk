@@ -107,6 +107,13 @@ Plugin 内含：
 ~/.agents/skills/corenetic-train/
 ```
 
+同一条命令按 skills 根目录写入 MCP 配置：
+
+- `~/.agents/skills` → `~/.codex/config.toml`
+- `<项目>/.agents/skills` → `<项目>/.codex/config.toml`（仅 trusted project 会加载）
+
+每个 skill 含 `agents/openai.yaml`。Codex 用 `$corenetic-dataset`、`$corenetic-model`、`$corenetic-train` 调用；Cursor 斜杠命令仍只随 Cursor Plugin 安装。
+
 MCP 流程约束另由 `corenetic-mcp` 的 initialize `instructions` 注入（弥补 Codex 未必加载 Cursor Skill 的情况）。
 
 也可：

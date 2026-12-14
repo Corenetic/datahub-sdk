@@ -11,6 +11,11 @@ description: >-
 
 对齐能力范围见平台文档「数据集」：Dataset（管控）/ FileMeta（索引）/ DatasetFile（OSS 原始，本期 MCP 不覆盖写）。
 
+## Hosts
+
+- **Cursor** 使用斜杠命令：`/dh-whoami` `/list-datasets` `/get-dataset` `/list-dataset-metas`。
+- **Codex** 使用 `$corenetic-dataset`。直接调用下面的 MCP tools。服务名是 `corenetic-datahub`，配置在用户级 `~/.codex/config.toml` 或项目 `.codex/config.toml`。
+
 ## When to use
 
 - 搜索、打开、核对某个数据集是否存在

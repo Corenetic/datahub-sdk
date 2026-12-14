@@ -27,7 +27,9 @@
 # Cursor → 完整 Plugin + 写入绝对路径到 mcp.json / ~/.cursor/mcp.json
 corenetic-mcp plugin install --host cursor
 
-# Codex → 平铺 skills + 写入 ~/.codex/config.toml
+# Codex → 平铺 skills，并写入对应 config.toml
+# 用户级 ~/.agents/skills → ~/.codex/config.toml
+# 项目级 .agents/skills → <项目>/.codex/config.toml
 corenetic-mcp plugin install --host codex
 
 corenetic-auth login

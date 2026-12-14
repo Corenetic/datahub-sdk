@@ -3,7 +3,7 @@
 | Tool / 脚本 | 作用 | 约束 |
 |---|---|---|
 | `auth_status` | 登录态 | 每次会话先调用 |
-| `scripts/draft_job_context.py` | git / 镜像 / 超时草稿 | 本地，无网络 DataHub；配合 `/generate-train` |
+| `scripts/draft_job_context.py` | git / 镜像 / 超时草稿 | 本地，无网络 DataHub；Cursor `/generate-train`，Codex `$corenetic-train` |
 | CLI `job generate` | 写出本地 YAML/JSON 骨架 | 不提交；`job init` 为兼容别名 |
 | `train_job_list` | 任务列表 | status 可逗号分隔，如 `QUEUED,RUNNING` |
 | `train_job_status` | 概览 + 最近事件 | event_limit 默认 6 |

@@ -1,5 +1,7 @@
 # Model MCP tools
 
+Codex 用 `$corenetic-model` 后调用下表。Cursor 斜杠命令见 `SKILL.md` 的 Hosts。
+
 | Tool | 作用 | 参数 | 注意 |
 |---|---|---|---|
 | `auth_status` | 登录态 | 无 | 无明文 token |

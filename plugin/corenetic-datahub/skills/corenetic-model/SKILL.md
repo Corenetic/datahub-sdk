@@ -11,6 +11,11 @@ description: >-
 
 对齐文档「模型管理」中的列表/详情/版本/产物查询；上传、下载脚本、删版本等写操作走 CLI `corenetic-model`。
 
+## Hosts
+
+- **Cursor** 使用斜杠命令：`/dh-whoami` `/list-models` `/get-model` `/list-model-versions` `/list-model-artifacts`。
+- **Codex** 使用 `$corenetic-model`。直接调用下面的 MCP tools。服务名是 `corenetic-datahub`，配置在用户级 `~/.codex/config.toml` 或项目 `.codex/config.toml`。
+
 ## When to use
 
 - 按关键字找模型，或打开某个模型详情

@@ -1,0 +1,7 @@
+interface:
+  display_name: "凝珠阁训练任务"
+  short_description: "为凝珠阁起草训练任务 YAML，校验后查看集群队列"
+  default_prompt: "Use $corenetic-train to draft, validate, and inspect Corenetic DataHub training jobs."
+
+policy:
+  allow_implicit_invocation: true

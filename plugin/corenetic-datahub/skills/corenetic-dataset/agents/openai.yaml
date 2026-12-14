@@ -1,0 +1,7 @@
+interface:
+  display_name: "凝珠阁数据集"
+  short_description: "查询凝珠阁数据集、数据目录和 FileMeta 索引"
+  default_prompt: "Use $corenetic-dataset to search datasets and FileMeta indexes in Corenetic DataHub."
+
+policy:
+  allow_implicit_invocation: true

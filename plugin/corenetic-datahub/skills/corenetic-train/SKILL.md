@@ -9,9 +9,14 @@ description: >-
 
 只用本插件 MCP + 本地脚本。对齐 `docs/训练任务.md`：提交前必须本地校验；危险操作必须用户确认。
 
+## Hosts
+
+- **Cursor** 使用斜杠命令，见文末列表。生成本地 YAML 走 `/generate-train`。
+- **Codex** 使用 `$corenetic-train`，按下面第 2 节逐步确认字段。直接调用 MCP tools。服务名是 `corenetic-datahub`，配置在用户级 `~/.codex/config.toml` 或项目 `.codex/config.toml`。
+
 ## When to use
 
-- **生成本地** `training-job.yaml` / `job-template.yaml`（`/generate-train`）
+- **生成本地** `training-job.yaml` / `job-template.yaml`（Cursor：`/generate-train`；Codex：`$corenetic-train`）
 - 草拟、校验或提交训练任务
 - 查看任务列表、状态、事件、截断日志
 - 查看集群排队 / 运行规模
@@ -40,11 +45,11 @@ corenetic-auth login
 ```
 
 本地检查：[scripts/check_login.py](scripts/check_login.py)。  
-起草本地 YAML（`/generate-train`）可先进行，但选模型/数据集前应登录核对。
+起草本地 YAML 可先进行，但选模型/数据集前应登录核对。
 
 ### 2. 生成本地模版（优先）
 
-用户要「生成模版 / generate yaml / job-template」时，走 **`/generate-train`**，不要只丢空白文件。
+用户要「生成模版 / generate yaml / job-template」时，按下面步骤交互生成。Cursor 走 `/generate-train`；Codex 用 `$corenetic-train` 执行同一步骤。
 
 1. 运行 [scripts/draft_job_context.py](scripts/draft_job_context.py) 获取：
    - `codeRepoName` / `codeRepoUrl`（git→https）/ `codeRepoBranch`

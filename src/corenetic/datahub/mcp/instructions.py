@@ -6,6 +6,8 @@ from __future__ import annotations
 INSTRUCTIONS = """\
 你正在通过 Corenetic DataHub MCP 操作凝珠阁（数据集 / 模型 / 训练任务）。
 
+Codex 用 `$corenetic-dataset` / `$corenetic-model` / `$corenetic-train` 进入对应流程，并直接调用下列 tools。Cursor 另有同名斜杠命令。
+
 凭证：
 - 不要向用户索取 token 明文写入对话；引导用户在终端执行 `corenetic-auth login`。
 - 任何业务操作前先调用 `auth_status`；未登录则停止并说明如何配置。
@@ -19,7 +21,7 @@ INSTRUCTIONS = """\
 - 训练配置里的 `associatedModel` 必须先用 model tools 核对。
 
 训练任务：
-- 生成本地 YAML 模版走交互流程（Cursor `/generate-train`，CLI `job generate`；`init` 仅为兼容别名）：
+- 生成本地 YAML 模版走交互流程（Cursor `/generate-train`，Codex `$corenetic-train`，CLI `job generate`；`init` 仅为兼容别名）：
   name/displayName/description 可自动草稿；associatedModel/datasets 需用户确认；
   image 可用 name:tag 补全内网 registry；maxRunSeconds 支持 30m/1h；
   codeRepo* 从 git remote 解析（git→https）；不写 cpuCores/memGib。

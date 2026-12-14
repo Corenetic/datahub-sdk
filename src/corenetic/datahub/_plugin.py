@@ -76,17 +76,13 @@ def cursor_mcp_snippet(command: str | None = None) -> dict[str, Any]:
 
 
 def codex_config_snippet(command: str | None = None) -> str:
-    cmd = command or resolve_mcp_command()
     return (
-        "# OpenAI Codex MCP（写入 ~/.codex/config.toml 或项目 .codex/config.toml）\n"
+        "# OpenAI Codex MCP（用户级 ~/.codex/config.toml，或项目 .codex/config.toml）\n"
+        "# plugin install --host codex 会按 skills 根目录自动写入对应文件。\n"
         "# 推荐先执行：corenetic-auth login\n"
         "# 若 Host 报 spawn ENOENT，请把 command 改成 `which corenetic-mcp` 的绝对路径\n"
         "\n"
-        f"[mcp_servers.{PLUGIN_NAME}]\n"
-        f'command = "{cmd}"\n'
-        'env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]\n'
-        "startup_timeout_sec = 20\n"
-        "tool_timeout_sec = 120\n"
+        f"{codex_mcp_table(command)}"
     )
 
 
@@ -192,46 +188,77 @@ def write_cursor_user_mcp(command: str | None = None) -> Path:
     return path
 
 
-def ensure_codex_user_mcp(command: str | None = None) -> Path:
-    """Ensure ~/.codex/config.toml has corenetic-datahub with resolvable command."""
+def codex_config_path_for_skills_root(skills_root: Path) -> Path:
+    """Map a skills root to the Codex config that should register the MCP server.
+
+    ``~/.agents/skills`` → ``~/.codex/config.toml``.
+    ``<project>/.agents/skills`` → ``<project>/.codex/config.toml``.
+    Any other skills directory falls back to the user config.
+    """
+    resolved = skills_root.expanduser().resolve()
+    if resolved.parent.name == ".agents":
+        return resolved.parent.parent / ".codex" / "config.toml"
+    return CODEX_USER_CONFIG
+
+
+def _toml_basic_string(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def codex_mcp_table(command: str | None = None) -> str:
     cmd = command or resolve_mcp_command()
-    path = CODEX_USER_CONFIG
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    block_header = f"[mcp_servers.{PLUGIN_NAME}]"
-    new_block = (
-        f"{block_header}\n"
-        f'command = "{cmd}"\n'
+    return (
+        f"[mcp_servers.{PLUGIN_NAME}]\n"
+        f"command = {_toml_basic_string(cmd)}\n"
         'env_vars = ["CORENETIC_DATAHUB_TOKEN", "CORENETIC_DATAHUB_ENDPOINT"]\n'
         "startup_timeout_sec = 20\n"
         "tool_timeout_sec = 120\n"
     )
-    if block_header in text:
-        # Replace existing block lines until next section or EOF.
-        lines = text.splitlines(keepends=True)
-        out: list[str] = []
-        i = 0
-        while i < len(lines):
-            if lines[i].strip() == block_header:
-                out.append(new_block if not new_block.endswith("\n") else new_block)
-                if not new_block.endswith("\n"):
-                    out.append("\n")
-                i += 1
-                while i < len(lines) and not (
-                    lines[i].startswith("[") and lines[i].strip().endswith("]")
-                ):
-                    i += 1
-                continue
-            out.append(lines[i])
-            i += 1
-        path.write_text("".join(out), encoding="utf-8")
-    else:
-        with path.open("a", encoding="utf-8") as handle:
-            if text and not text.endswith("\n"):
-                handle.write("\n")
-            handle.write("\n# Corenetic DataHub MCP\n")
-            handle.write(new_block)
-    return path
+
+
+def _upsert_toml_table(text: str, header: str, new_block: str) -> str:
+    """Replace one TOML table, or append it. Other tables stay in place."""
+    if not new_block.endswith("\n"):
+        new_block += "\n"
+    lines = text.splitlines(keepends=True)
+    if not any(line.strip() == header for line in lines):
+        prefix = text
+        if prefix and not prefix.endswith("\n"):
+            prefix += "\n"
+        if prefix and not prefix.endswith("\n\n"):
+            prefix += "\n"
+        return f"{prefix}# Corenetic DataHub MCP\n{new_block}"
+
+    out: list[str] = []
+    index = 0
+    while index < len(lines):
+        if lines[index].strip() == header:
+            out.append(new_block)
+            index += 1
+            while index < len(lines) and not (
+                lines[index].lstrip().startswith("[") and lines[index].strip().endswith("]")
+            ):
+                index += 1
+            continue
+        out.append(lines[index])
+        index += 1
+    return "".join(out)
+
+
+def ensure_codex_mcp(config_path: Path, command: str | None = None) -> Path:
+    """Ensure ``config_path`` has corenetic-datahub with a resolvable command."""
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    text = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+    header = f"[mcp_servers.{PLUGIN_NAME}]"
+    updated = _upsert_toml_table(text, header, codex_mcp_table(command))
+    config_path.write_text(updated, encoding="utf-8")
+    return config_path
+
+
+def ensure_codex_user_mcp(command: str | None = None) -> Path:
+    """Ensure ~/.codex/config.toml has corenetic-datahub with resolvable command."""
+    return ensure_codex_mcp(CODEX_USER_CONFIG, command)
 
 
 def install_bundle(plugin_root: Path, target_dir: Path) -> dict[str, Any]:
@@ -279,7 +306,7 @@ def install_codex_skills(plugin_root: Path, skills_root: Path) -> dict[str, Any]
         raise ConfigurationError(f"plugin 中没有任何 skill: {plugin_root}")
     meta = read_plugin_meta(plugin_root)
     command = resolve_mcp_command()
-    mcp_path = ensure_codex_user_mcp(command)
+    mcp_path = ensure_codex_mcp(codex_config_path_for_skills_root(dest_root), command)
     return {
         "layout": "codex-skills",
         "plugin": meta.get("name", PLUGIN_NAME),

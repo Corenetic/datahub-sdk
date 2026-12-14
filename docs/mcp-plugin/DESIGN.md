@@ -273,7 +273,8 @@ corenetic-mcp plugin install --host codex
 ```
 
 然后 Reload（Cursor）/ 重启 Codex。官方 Marketplace 需开源审核，对内默认走 pip + plugin install。  
-Codex Skills 必须平铺到 `~/.agents/skills/<skill-name>/`，不可嵌套在 plugin 子目录下。
+Codex Skills 必须平铺到 `~/.agents/skills/<skill-name>/`，不可嵌套在 plugin 子目录下。  
+`plugin install --host codex` 按目标目录写 MCP 配置：`~/.agents/skills` → `~/.codex/config.toml`，`<项目>/.agents/skills` → `<项目>/.codex/config.toml`。每个 skill 带 `agents/openai.yaml`（`$corenetic-dataset` / `$corenetic-model` / `$corenetic-train`）。本地 stdio 不在该 yaml 里声明远程 HTTP MCP。
 
 ### 5.3 OpenAI Codex
 

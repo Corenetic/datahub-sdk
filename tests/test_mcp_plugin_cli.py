@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from corenetic.datahub._plugin import CODEX_USER_CONFIG, codex_config_path_for_skills_root
 from corenetic.datahub.mcp import cli as mcp_cli
 
 
@@ -38,19 +39,50 @@ def test_plugin_install_bundle_to_target(tmp_path: Path, capsys):
         assert Path(command).is_file()
 
 
+def test_codex_config_path_follows_skills_root(tmp_path: Path):
+    project = tmp_path / "repo" / ".agents" / "skills"
+    assert codex_config_path_for_skills_root(project) == (
+        tmp_path / "repo" / ".codex" / "config.toml"
+    ).resolve()
+    assert codex_config_path_for_skills_root(Path.home() / ".agents" / "skills") == (
+        Path.home() / ".codex" / "config.toml"
+    ).resolve()
+    assert codex_config_path_for_skills_root(tmp_path / "skills") == CODEX_USER_CONFIG
+
+
 def test_plugin_install_codex_flattens_skills(tmp_path: Path, capsys):
     skills_root = tmp_path / ".agents" / "skills"
+    config = tmp_path / ".codex" / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text('model = "gpt"\n\n[mcp_servers.other]\ncommand = "other"\n', encoding="utf-8")
     assert (
         mcp_cli.main(["plugin", "install", str(skills_root), "--host", "codex", "--json"])
         == 0
     )
     payload = json.loads(capsys.readouterr().out)
     assert payload["layout"] == "codex-skills"
+    assert Path(payload["mcp_config"]) == config.resolve()
     for name in ("corenetic-dataset", "corenetic-model", "corenetic-train"):
         assert (skills_root / name / "SKILL.md").is_file()
         assert (skills_root / name / "references").is_dir()
+        assert (skills_root / name / "agents" / "openai.yaml").is_file()
     # Nested plugin tree must not be the only layout for Codex.
     assert not (skills_root / "corenetic-datahub" / "skills").exists()
+    text = config.read_text(encoding="utf-8")
+    assert 'model = "gpt"' in text
+    assert "[mcp_servers.other]" in text
+    assert text.count("[mcp_servers.corenetic-datahub]") == 1
+    assert payload["mcp_command"] in text
+
+    assert (
+        mcp_cli.main(["plugin", "install", str(skills_root), "--host", "codex", "--json"])
+        == 0
+    )
+    capsys.readouterr()
+    rewritten = config.read_text(encoding="utf-8")
+    assert rewritten.count("[mcp_servers.corenetic-datahub]") == 1
+    assert "[mcp_servers.other]" in rewritten
+    assert 'model = "gpt"' in rewritten
 
 
 def test_plugin_install_codex_rewrites_nested_target(tmp_path: Path):
@@ -59,6 +91,8 @@ def test_plugin_install_codex_rewrites_nested_target(tmp_path: Path):
     skills_root = nested.parent
     assert (skills_root / "corenetic-dataset" / "SKILL.md").is_file()
     assert (skills_root / "corenetic-train" / "scripts" / "validate_job.py").is_file()
+    config = tmp_path / ".codex" / "config.toml"
+    assert "[mcp_servers.corenetic-datahub]" in config.read_text(encoding="utf-8")
 
 
 def test_plugin_print_json(capsys):
