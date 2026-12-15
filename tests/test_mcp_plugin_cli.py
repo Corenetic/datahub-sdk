@@ -108,3 +108,32 @@ def test_plugin_print_json(capsys):
 
 def test_help_does_not_start_server():
     assert mcp_cli.main(["--help"]) == 0
+
+
+def test_codex_toml_command_roundtrips_windows_and_linux_paths():
+    import tomllib
+
+    from corenetic.datahub._plugin import codex_config_snippet
+
+    windows = r"D:\work\ningzhuge\droplethub-sdk\.venv\Scripts\corenetic-mcp.exe"
+    linux = "/home/user/droplethub-sdk/.venv/bin/corenetic-mcp"
+    for command in (windows, linux):
+        parsed = tomllib.loads(codex_config_snippet(command))
+        assert parsed["mcp_servers"]["corenetic-datahub"]["command"] == command
+
+
+def test_ensure_codex_user_mcp_writes_escaped_windows_path(tmp_path: Path, monkeypatch):
+    import tomllib
+
+    from corenetic.datahub import _plugin
+
+    config = tmp_path / "config.toml"
+    config.write_text('notify = ["turn-ended"]\n', encoding="utf-8")
+    monkeypatch.setattr(_plugin, "CODEX_USER_CONFIG", config)
+    command = r"D:\work\ningzhuge\droplethub-sdk\.venv\Scripts\corenetic-mcp.exe"
+    _plugin.ensure_codex_user_mcp(command)
+    _plugin.ensure_codex_user_mcp(command)
+    text = config.read_text(encoding="utf-8")
+    assert text.count("[mcp_servers.corenetic-datahub]") == 1
+    parsed = tomllib.loads(text)
+    assert parsed["mcp_servers"]["corenetic-datahub"]["command"] == command
