@@ -99,12 +99,14 @@ Plugin 内含：
 
 **重要**：Codex 扫描的是 `~/.agents/skills/<skill-name>/`，**不会**发现
 `…/corenetic-datahub/skills/<skill-name>/` 这种嵌套结构。  
-因此 `--host codex` 会把三个 skill **平铺**安装为：
+因此 `--host codex` 会把三个通用技能和各命令对应的快捷技能 **平铺**安装为：
 
 ```text
 ~/.agents/skills/corenetic-dataset/
 ~/.agents/skills/corenetic-model/
 ~/.agents/skills/corenetic-train/
+~/.agents/skills/get-dataset/
+...
 ```
 
 同一条命令按 skills 根目录写入 MCP 配置：
@@ -112,7 +114,7 @@ Plugin 内含：
 - `~/.agents/skills` → `~/.codex/config.toml`
 - `<项目>/.agents/skills` → `<项目>/.codex/config.toml`（仅 trusted project 会加载）
 
-每个 skill 含 `agents/openai.yaml`。Codex 用 `$corenetic-dataset`、`$corenetic-model`、`$corenetic-train` 调用；Cursor 斜杠命令仍只随 Cursor Plugin 安装。
+每个 skill 含 `agents/openai.yaml`。Codex 用 `$corenetic-dataset`、`$corenetic-model`、`$corenetic-train` 调用；Cursor 用 `/get-dataset Vlab_data`，Codex 用 `$get-dataset Vlab_data`。其他命令同样将开头的 `/` 换成 `$`。
 
 MCP 流程约束另由 `corenetic-mcp` 的 initialize `instructions` 注入（弥补 Codex 未必加载 Cursor Skill 的情况）。
 

@@ -31,7 +31,7 @@ def _build_plugin_parser() -> argparse.ArgumentParser:
     install_p = plugin_sub.add_parser(
         "install",
         help=(
-            "安装 plugin：Cursor 拷完整目录；Codex 把 skills 平铺到 ~/.agents/skills/"
+            "安装 plugin：Cursor 拷完整目录；Codex 把通用技能和命令快捷技能平铺到 ~/.agents/skills/"
         ),
     )
     install_p.add_argument(
@@ -49,7 +49,7 @@ def _build_plugin_parser() -> argparse.ArgumentParser:
         choices=("auto", "cursor", "codex", "bundle"),
         default="auto",
         help=(
-            "安装布局：cursor=完整 Plugin；codex=平铺 skills；"
+            "安装布局：cursor=完整 Plugin；codex=通用技能和命令快捷技能；"
             "bundle=原样拷贝；auto=按路径推断（默认）"
         ),
     )
