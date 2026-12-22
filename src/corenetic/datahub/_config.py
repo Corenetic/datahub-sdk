@@ -11,7 +11,7 @@ import yaml
 
 from .exceptions import ConfigurationError
 
-DEFAULT_ENDPOINT = "https://datahub.corenetic.ai"
+DEFAULT_ENDPOINT = "https://api-droplethub.yuanluo.cloud"
 DEFAULT_DOMAIN_ID = 1
 TokenSource = Literal["arg", "env", "file", "none"]
 
@@ -23,7 +23,7 @@ UNAUTHENTICATED_MESSAGE = """\
        corenetic-auth login
   2) 环境变量：
        export CORENETIC_DATAHUB_TOKEN=你的token
-       export CORENETIC_DATAHUB_ENDPOINT=https://datahub.corenetic.ai   # 可选
+       export CORENETIC_DATAHUB_ENDPOINT=https://api-droplethub.yuanluo.cloud   # 可选
   3) 编辑配置文件（权限 0600）：
        ~/.config/corenetic/datahub.yaml
 

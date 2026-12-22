@@ -69,7 +69,7 @@ files = demo.metas.list(folder="/", order_field="id") #遍历数据集根目录�
 from corenetic.datahub import DataHubClient
 
 client = DataHubClient(
-    server="https://datahub.corenetic.ai",
+    server="https://api-droplethub.yuanluo.cloud",
     token="your-token"
 )
 client.login()
@@ -308,7 +308,7 @@ set -a; source .env; set +a
 ## 环境变量
 
 ```bash
-CORENETIC_DATAHUB_ENDPOINT=https://datahub.corenetic.ai/
+CORENETIC_DATAHUB_ENDPOINT=https://api-droplethub.yuanluo.cloud/
 CORENETIC_DATAHUB_TOKEN=your-token
 CORENETIC_DATAHUB_CONFIG=~/.config/corenetic/datahub.yaml   # 可选，覆盖默认配置文件路径
 CORENETIC_DATAHUB_CACHE=/mnt/.datasets

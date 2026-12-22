@@ -61,4 +61,4 @@ def test_unauthenticated_when_missing(tmp_path: Path, monkeypatch: pytest.Monkey
     resolved = resolve_credentials()
     assert resolved.token is None
     assert resolved.token_source == "none"
-    assert resolved.server == "https://datahub.corenetic.ai"
+    assert resolved.server == "https://api-droplethub.yuanluo.cloud"

@@ -88,7 +88,7 @@ ${CORENETIC_DATAHUB_CONFIG}          # 若设置则只用该文件
 
 ```yaml
 # ~/.config/corenetic/datahub.yaml
-endpoint: https://datahub.corenetic.ai
+endpoint: https://api-droplethub.yuanluo.cloud
 token: "********"          # 文件权限建议 0600
 # 可选
 # domain_id: 1
@@ -99,7 +99,7 @@ token: "********"          # 文件权限建议 0600
 ```bash
 # 交互或参数写入 YAML，并立即校验 /api/v1/user/info
 corenetic-auth login
-corenetic-auth login --token ... --endpoint https://datahub.corenetic.ai
+corenetic-auth login --token ... --endpoint https://api-droplethub.yuanluo.cloud
 corenetic-auth whoami
 corenetic-auth config show          # token 脱敏
 corenetic-auth config path
@@ -122,7 +122,7 @@ corenetic-mcp plugin print
 | 1 | **显式入参** | CLI `--server`/`--token`；`DataHubClient(server=..., token=...)`；MCP tool **禁止**收 token |
 | 2 | **进程环境变量** | `CORENETIC_DATAHUB_ENDPOINT` / `CORENETIC_DATAHUB_TOKEN`（含 Host `mcp.json`/`config.toml` 的 `env` 注入） |
 | 3 | **配置文件 YAML** | `~/.config/corenetic/datahub.yaml`（或 `CORENETIC_DATAHUB_CONFIG`） |
-| 4 | **默认值** | endpoint 默认 `https://datahub.corenetic.ai`；token 无默认 |
+| 4 | **默认值** | endpoint 默认 `https://api-droplethub.yuanluo.cloud`；token 无默认 |
 
 说明：
 
@@ -155,7 +155,7 @@ Token 永远脱敏（仅后 5 位或 `****`）。
        corenetic-auth login
   2) 环境变量：
        export CORENETIC_DATAHUB_TOKEN=你的token
-       export CORENETIC_DATAHUB_ENDPOINT=https://datahub.corenetic.ai   # 可选
+       export CORENETIC_DATAHUB_ENDPOINT=https://api-droplethub.yuanluo.cloud   # 可选
   3) 编辑配置文件（权限 0600）：
        ~/.config/corenetic/datahub.yaml
 

@@ -13,7 +13,7 @@ def main() -> None:
     with dh.login() as client:
         print("-------------------------------- datasets --------------------------------")
         # 自动分页，数据按需加载，不会一次性放入内存。
-        datasets = client.datasets.search(page_size=100, owner_account="jian.li")
+        datasets = client.datasets.search(page_size=100)
         for dataset in datasets:
             print("dataset:", dataset.name, dataset.data_type)
 

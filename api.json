@@ -6,7 +6,7 @@
     },
     "servers": [
         {
-            "url": "http://datahub.corenetic.ai",
+            "url": "https://api-droplethub.yuanluo.cloud",
             "description": "Generated server url"
         }
     ],
