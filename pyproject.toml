@@ -41,7 +41,7 @@ dev = [
 Homepage = "https://api-droplethub.yuanluo.cloud"
 
 [project.scripts]
-datahub-trigger = "corenetic.datahub.cli.trigger:main"
+corenetic-trigger = "corenetic.datahub.cli.trigger:main"
 corenetic-auth = "corenetic.datahub.cli.auth:main"
 corenetic-dataset = "corenetic.datahub.cli.dataset:main"
 corenetic-model = "corenetic.datahub.cli.model:main"

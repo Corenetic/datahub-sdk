@@ -36,12 +36,14 @@ eval "$(corenetic-auth completion bash)"
 eval "$(corenetic-dataset completion bash)"
 eval "$(corenetic-model completion bash)"
 eval "$(corenetic-train completion bash)"
+eval "$(corenetic-trigger completion bash)"
 
 # zsh
 eval "$(corenetic-auth completion zsh)"
 eval "$(corenetic-dataset completion zsh)"
 eval "$(corenetic-model completion zsh)"
 eval "$(corenetic-train completion zsh)"
+eval "$(corenetic-trigger completion zsh)"
 ```
 
 > 使用内网加速下载公共依赖
@@ -385,7 +387,27 @@ meta.property字段数据示例:
 - 多条件组合：`ip="192.168.11.2" && device_id="L5d1ZN2KsA5v" && episode_id >= 1915`
 - 多条件组合：`ip="192.168.11.2" || (device_id="L5d1ZN2KsA5v" && episode_id < 1910)`
 
+--------------------------------
 
+# 开发工作区
+
+- 定义：面向人工介入（调试、验证、补数、重跑）的常驻交互环境，是自动化链路的旁路补充。
+- 组成：从「计算镜像」列表选用镜像；挂载多个数据集（读写）；执行命令自定义，Web 页面默认填充 sleep infinite 保活；提供 SSH / WebIDE 接入；可在内部主动发起触发器。
+- 边界：不属于数据处理主链路，不承接 Trigger 的自动回调；生命周期由「静默回收」独立治理。
+
+主动触发文件的算子服务回调方法：
+```
+eval "$(corenetic-trigger completion bash)"
+ 
+ # 公司内网凝珠阁需要执行这一步：
+ export CORENETIC_DATAHUB_ENDPOINT=https://datahub.corenetic.ai
+ 
+ # 触发所有相关算子服务
+ corenetic-trigger --datasetName check_data_process --metaName a-test-algo-callback-011.zip
+ 
+ # 指定具体的`算子服务ID`
+ corenetic-trigger --datasetName check_data_process --metaName a-test-algo-callback-011.zip --serviceId 10
+ ```
 
 ----------------------------
 
@@ -406,4 +428,5 @@ python -m build
 ```bash
 pip install dist/corenetic_datahub-*.whl
 ```
+
 
