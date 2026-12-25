@@ -40,6 +40,7 @@ class Transport:
         params: Mapping[str, Any] | None = None,
         json: Any = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> Any:
         request_headers = {"Accept": "application/json", **(headers or {})}
         if auth == "required" and not self.token:
@@ -55,6 +56,7 @@ class Transport:
                 headers=request_headers,
                 params={key: value for key, value in (params or {}).items() if value is not None},
                 json=json,
+                **({"timeout": timeout} if timeout is not None else {}),
             )
         except httpx.RequestError as exc:
             self._report_failure(method, str(exc.request.url), None, None, str(exc), None)

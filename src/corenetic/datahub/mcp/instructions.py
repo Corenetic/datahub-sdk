@@ -12,9 +12,14 @@ Codex 用 `$corenetic-dataset` / `$corenetic-model` / `$corenetic-train` 进入�
 - 不要向用户索取 token 明文写入对话；引导用户在终端执行 `corenetic-auth login`。
 - 任何业务操作前先调用 `auth_status`；未登录则停止并说明如何配置。
 
-数据集（只读）：
+数据集查询（只读）：
 - `dataset_list` / `dataset_get` / `dataset_metas_list`
 - 不要编造数据集 name；上传/删除请说明走 CLI `corenetic-dataset`。
+
+单文件加工（$corenetic-trigger）：
+- 用户明确要求派发时使用 dataset_trigger_file(dataset_name, meta_name, service_id?)。
+- 用 FileMeta.name 相对路径。省略 service_id 会触发本人全部匹配服务，可能消耗算力或写数据。
+- 逐项报告 status、eventId、serviceId 与 recordId。超时、部分失败时不要自动重试。
 
 模型（只读）：
 - `model_list` / `model_get` / `model_versions` / `model_artifacts`

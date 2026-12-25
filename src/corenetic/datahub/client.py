@@ -17,9 +17,9 @@ from ._config import (
 )
 from ._logging import configure_logging, mask_token
 from ._transport import AuthMode, Transport
-from .exceptions import AuthenticationError, DataHubError
+from .exceptions import APIError, AuthenticationError, DataHubError
 from .model_operations import ModelCollection
-from .models import ApiResponse, Dataset, Model
+from .models import ApiResponse, Dataset, FileDelivery, Model
 from .operations import (
     ClientInfo,
     DatasetCollection,
@@ -186,6 +186,39 @@ class DataHubClient:
             raise ValueError("数据集名称不能为空")
         return Dataset(name=name, _client=self)
 
+    def trigger_file(
+        self,
+        dataset_name: str,
+        meta_name: str,
+        *,
+        service_id: int | None = None,
+        timeout: float = 960,
+    ) -> ApiResponse[FileDelivery]:
+        """Dispatch one indexed file to my enabled matching services. Never auto-retry."""
+        if not dataset_name.strip() or "/" in dataset_name or dataset_name in (".", ".."):
+            raise ValueError("请填写数据集名称")
+        if (
+            not meta_name.strip()
+            or "\\" in meta_name
+            or any(part in {"", ".", ".."} for part in meta_name.split("/"))
+            or any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in meta_name)
+        ):
+            raise ValueError("meta_name 必须是数据集内的单个文件相对路径")
+        if service_id is not None and (type(service_id) is not int or service_id <= 0):
+            raise ValueError("service_id 必须是正整数")
+        if timeout <= 0:
+            raise ValueError("timeout 必须为正数")
+        body: dict[str, Any] = {"datasetName": dataset_name, "metaName": meta_name}
+        if service_id is not None:
+            body["serviceId"] = service_id
+        result = self._request(
+            "POST", "/api/v1/processing/triggers/file", auth="required", json=body, timeout=timeout
+        )
+        if not isinstance(result, dict) or result.get("code") not in (None, 0) or not result.get("items"):
+            message = result.get("message") if isinstance(result, dict) else None
+            raise APIError(message or "未收到派发结果，请核对运行记录后再决定是否重试", body=result)
+        return ApiResponse.from_dict(result, FileDelivery.from_dict)
+
     def model(self, name: str) -> Model:
         """Select one model and expose its scoped operations."""
         if not name:
@@ -213,11 +246,12 @@ class DataHubClient:
         params: Mapping[str, Any] | None = None,
         json: Any = None,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
     ) -> Any:
         if auth == "required":
             self._ensure_authenticated()
         return self._transport.request(
-            method, path, auth=auth, params=params, json=json, headers=headers
+            method, path, auth=auth, params=params, json=json, headers=headers, timeout=timeout
         )
 
     def close(self) -> None:

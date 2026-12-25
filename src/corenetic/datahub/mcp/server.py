@@ -99,6 +99,17 @@ def create_server() -> FastMCP:
             return _error_text(exc)
 
     @mcp.tool()
+    def dataset_trigger_file(
+        dataset_name: str, meta_name: str, service_id: int | None = None
+    ) -> str:
+        """派发一个已索引文件，可能启动 Job 或调用 Server。省略 service_id 时匹配本人的所有服务。"""
+        try:
+            response = get_client().trigger_file(dataset_name, meta_name, service_id=service_id)
+            return dumps(response.raw)
+        except (DataHubError, ValueError) as exc:
+            return dumps({"success": False, "message": _error_text(exc)})
+
+    @mcp.tool()
     def model_list(
         keyword: str | None = None,
         account: str | None = None,

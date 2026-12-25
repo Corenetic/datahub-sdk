@@ -79,6 +79,29 @@ class ApiResponse(Generic[T]):
         return len(self.items)
 
 
+@dataclass(frozen=True)
+class FileDelivery:
+    """One trigger result. SUBMITTED means a Job was accepted, not completed."""
+
+    event_id: str
+    trigger_id: int
+    service_id: int
+    status: str
+    record_id: int | None = None
+    message: str | None = None
+
+    @classmethod
+    def from_dict(cls, item: Mapping[str, Any]) -> FileDelivery:
+        return cls(
+            event_id=item["eventId"],
+            trigger_id=item["triggerId"],
+            service_id=item["serviceId"],
+            status=item["status"],
+            record_id=item.get("recordId"),
+            message=item.get("message"),
+        )
+
+
 @dataclass
 class Dataset:
     """A DataHub dataset and the entry point for its Meta/OSS operations."""
@@ -154,6 +177,14 @@ class Dataset:
         from ._oss import DatasetFileCollection
 
         return DatasetFileCollection(self)
+
+    def trigger_file(
+        self, meta_name: str, *, service_id: int | None = None, timeout: float = 960
+    ) -> ApiResponse[FileDelivery]:
+        """Trigger processing for one dataset-relative FileMeta name."""
+        return self._require_client().trigger_file(
+            self.name, meta_name, service_id=service_id, timeout=timeout
+        )
 
     def refresh(self) -> Dataset:
         return self._require_client().datasets.get(self.name).first_or_raise()
